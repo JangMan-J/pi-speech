@@ -6,6 +6,12 @@
   <strong>So...are you ready to talk?</strong>
 </p>
 
+<div align="center">
+
+**English** · [简体中文](README.zh-CN.md)
+
+</div>
+
 ```bash
 pi install npm:@jangmanj/pi-speech
 ```
@@ -44,17 +50,37 @@ Combined with push-to-talk and `"send it"`, you can prompt Pi, step away from th
 
 Speech and transcription each switch independently between **Local** and cloud providers. Local models download right from `/speech` and run in a native receiver fetched automatically on first use, with no Python environments or manual setup.
 
-- **Transcription (STT)**:
-  - **Parakeet TDT 0.6B** (`v3` across 25 European languages, plus English `v2`, `Ultra`, `Redux`, and `110M`): sub-second sentence transcription on CPU with live typing.
-  - **Nemotron 3.5 ASR 0.6B**: true-streaming transducer across 36 languages for live dictation.
-  - **Whisper** (`large-v3`, `large-v3 turbo`, `distil-large-v3.5`, `medium`, `small`, `base`, `tiny`): 99-language coverage on CPU (`int8`) and GPU (`fp32`).
-  - **Canary 1B v2 & 180M Flash**, **Qwen3-ASR 0.6B** (30 languages), **Cohere Transcribe** (14 languages), **SenseVoice**, **Omnilingual ASR v2** (1,600+ languages), **Dolphin**, and lightweight **Moonshine v2**.
-- **Speech (TTS)**:
-  - **Phonon 31M**: 13 natural English voices that stream straight from the CPU with low latency.
-  - **Kokoro** (`v1.1` with 103 voices, `v1.0` across 8 languages): multi-speaker voices on CPU or GPU.
-  - **Orpheus 3B**: 8 expressive GPU voices with inline vocal tags like `<laugh>`, `<chuckle>`, and `<sigh>`.
-  - **Zonos 3 Mini** (44.1 kHz audio, 8 languages) and **Qwen3-TTS 1.7B** (10 languages) for GPU synthesis.
-  - **Supertonic 3** (31 languages), **Pocket TTS**, **ZipVoice distill**, **Matcha-TTS**, **Kitten v0.8**, and **Piper** (including 904-speaker LibriTTS and 109-speaker VCTK packs).
+**Transcription (STT)**:
+
+| Model | Coverage and notes |
+| --- | --- |
+| **Parakeet TDT 0.6B** | `v3` across 25 European languages, plus English `v2`, `Ultra`, `Redux`, and `110M`; sub-second sentence transcription on CPU with live typing. |
+| **Nemotron 3.5 ASR 0.6B** | True-streaming transducer across 36 languages for live dictation. |
+| **Whisper** (`large-v3`, `large-v3 turbo`, `distil-large-v3.5`, `medium`, `small`, `base`, `tiny`) | 99-language coverage on CPU (`int8`) and GPU (`fp32`). |
+| **Canary 1B v2 & 180M Flash** | — |
+| **Qwen3-ASR 0.6B** | 30 languages. |
+| **Cohere Transcribe** | 14 languages. |
+| **SenseVoice** | — |
+| **Omnilingual ASR v2** | 1,600+ languages. |
+| **Dolphin** | — |
+| **Moonshine v2** | Lightweight. |
+
+**Speech (TTS)**:
+
+| Model | Coverage and notes |
+| --- | --- |
+| **Phonon 31M** | 13 natural English voices that stream straight from the CPU with low latency. |
+| **Kokoro** (`v1.1`, `v1.0`) | `v1.1` with 103 voices, `v1.0` across 8 languages; multi-speaker voices on CPU or GPU. |
+| **Orpheus 3B** | 8 expressive GPU voices with inline vocal tags like `<laugh>`, `<chuckle>`, and `<sigh>`. |
+| **Zonos 3 Mini** | 44.1 kHz audio, 8 languages; GPU synthesis. |
+| **Qwen3-TTS 1.7B** | 10 languages; GPU synthesis. |
+| **Supertonic 3** | 31 languages. |
+| **Pocket TTS** | — |
+| **ZipVoice distill** | — |
+| **Matcha-TTS** | — |
+| **Kitten v0.8** | — |
+| **Piper** | Including 904-speaker LibriTTS and 109-speaker VCTK packs. |
+
 - **NVIDIA GPU acceleration (Linux & Windows)**: Switch to the CUDA 12 or CUDA 13 GPU receiver right from `/speech` for full-precision transcription (`fp32`/`fp16`) and heavyweight expressive TTS models.
 
 ## Sharing settings with Jing's Zellij sidebar
