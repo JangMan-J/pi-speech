@@ -129,6 +129,7 @@ export type RowId =
   | "readMode"
   | "summarizer"
   | "summaryLength"
+  | "summaryInstructions"
   | "truncate";
 
 /** What the panel shows: the main view, or one of its submenus. */
@@ -339,7 +340,7 @@ type Mode =
   | { kind: "picker"; picker: PickerState; back: Mode }
   | { kind: "input"; purpose: "speak"; edit: LineEdit; back: Mode }
   | { kind: "input"; purpose: "language"; voice: string; edit: LineEdit; back: Mode }
-  | { kind: "input"; purpose: "transcribe" | "dictation" | "submitWord"; edit: LineEdit; back: Mode }
+  | { kind: "input"; purpose: "transcribe" | "dictation" | "submitWord" | "instructions"; edit: LineEdit; back: Mode }
   | { kind: "input"; purpose: "pairAddress"; edit: LineEdit; back: Mode }
   | { kind: "input"; purpose: "pairCode"; address: string; edit: LineEdit; back: Mode }
   | HostInput<"connect">
@@ -379,7 +380,7 @@ const BRIDGE_IDS: RowId[] = [
   "recordOn",
   "modelsOn",
 ];
-const READ_ALOUD_IDS: RowId[] = ["readMode", "summarizer", "summaryLength", "truncate"];
+const READ_ALOUD_IDS: RowId[] = ["readMode", "summarizer", "summaryLength", "truncate", "summaryInstructions"];
 const DICTATION_IDS: RowId[] = [
   "dictationLive",
   "language",
@@ -407,6 +408,7 @@ const URL_FROM = "Address: Pairing setting, else PI_SPEECH_BRIDGE_URL, else ssh 
 const ADDRESS_HINT = "host:port · empty: ssh forward";
 const CODE_HINT = "6-digit pairing code";
 const LANGUAGE_HINT = "BCP-47 tag (ja, pt-BR) or auto";
+const INSTRUCTIONS_HINT = "what the spoken summary should do · empty: none";
 const SUBMIT_WORD_HINT = "trailing trigger phrase · empty: Off";
 
 const SUBMIT_MODES = ["off", "send it", "submit", "custom"] as const;
@@ -1229,6 +1231,24 @@ export class Panel {
           this.clearStatus();
         },
       },
+      summaryInstructions: {
+        label: "Instructions",
+        opens: true,
+        render: () => ({
+          value: s().readAloud.instructions ?? "none",
+          ...(this.engine.readAloud.mode === "off" ? { muted: true } : {}),
+        }),
+        hints: () => [{ key: "Enter", action: "edit" }],
+        info: () => "Added to the summary prompt. Changes the spoken summary only.",
+        activate: () => {
+          this.mode = {
+            kind: "input",
+            purpose: "instructions",
+            edit: new LineEdit(s().readAloud.instructions ?? ""),
+            back: this.home(),
+          };
+        },
+      },
     };
   }
 
@@ -1334,6 +1354,9 @@ export class Panel {
         case "submitWord":
           view.input = input("Submit word", SUBMIT_WORD_HINT, "dictationSubmitWord");
           break;
+        case "instructions":
+          view.input = input("Instructions", INSTRUCTIONS_HINT, "summaryInstructions");
+          break;
         case "pairAddress":
           view.input = input("Address", ADDRESS_HINT, this.engine.routes.ssh ? "pairing" : "device");
           break;
@@ -1387,6 +1410,7 @@ export class Panel {
           "confirm",
           "dictation",
           "submitWord",
+          "instructions",
         ].includes(mode.purpose)
       ) {
         return this.tab(mode.back);
@@ -2686,6 +2710,18 @@ export class Panel {
       this.rememberedSubmitCustom = val && submitModeOf(val) === "custom" ? val : undefined;
       this.track(
         this.speech.set("submit-word", val).then(
+          (summary) => {
+            if (this.mode === m) this.mode = m.back;
+            this.setStatus("success", `✓ ${summary}`);
+          },
+          (err) => this.setStatus("error", `✗ ${errorMessage(err)}`),
+        ),
+      );
+      return;
+    }
+    if (m.purpose === "instructions") {
+      this.track(
+        this.speech.set("summary-instructions", m.edit.value).then(
           (summary) => {
             if (this.mode === m) this.mode = m.back;
             this.setStatus("success", `✓ ${summary}`);

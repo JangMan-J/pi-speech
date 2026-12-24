@@ -132,6 +132,13 @@ describe("the settings file", () => {
     s.readAloud = { summarizer: "anthropic/claude-haiku", length: "full", truncate: 60 };
     f.save(s);
     expect(f.load().readAloud).toEqual({ summarizer: "anthropic/claude-haiku", length: "full", truncate: 60 });
+    // Instructions alone differ from the defaults, so they are saved; cleared, they are gone.
+    s.readAloud = { length: "minimum", truncate: 0, instructions: "Be brief." };
+    f.save(s);
+    expect(f.load().readAloud).toEqual({ length: "minimum", truncate: 0, instructions: "Be brief." });
+    s.readAloud = { length: "minimum", truncate: 0 };
+    f.save(s);
+    expect(JSON.parse(readFileSync(f.file, "utf8")).readAloud).toBeUndefined();
     writeFileSync(f.file, JSON.stringify({ version: 1, readAloud: { length: "huge", truncate: 7, summarizer: 3 } }));
     expect(f.load().readAloud).toEqual({ length: "minimum", truncate: 0 });
   });

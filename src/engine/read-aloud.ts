@@ -42,6 +42,8 @@ export interface ReadAloudOptions {
   length: SummaryLength;
   /** Seconds; 0 reads to the end. */
   truncate: number;
+  /** The user's own wishes for the spoken summary, given to whoever writes it. */
+  instructions?: string;
 }
 
 export const DEFAULT_READ_ALOUD: Readonly<ReadAloudOptions> = Object.freeze({ length: "minimum", truncate: 0 });
@@ -343,29 +345,37 @@ function wordsClause(n: number): string {
 
 const SPOKEN_STYLE = "written to be heard: plain sentences in the reply's language, no markdown, code, lists or links.";
 
+/** The user's wishes, after the length so that they can ask for less than it. */
+function instructionsClause(instructions: string | undefined): string {
+  return instructions
+    ? ` The user's instructions for the spoken summary (they concern the summary only, and may ask for one shorter than the placeholder): ${instructions}`
+    : "";
+}
+
 /** The system-prompt guideline that asks the model for a marked summary at the end of each reply. */
-export function guidelineFor(length: SummaryLength): string {
+export function guidelineFor(length: SummaryLength, instructions?: string): string {
   return (
     `${GUIDELINE_PREFIX} end every final reply to the user with ${what("your")}, between ${SUMMARY_OPEN} ` +
     `and ${SUMMARY_CLOSE}, ${SPOKEN_STYLE} It is read aloud and hidden from the transcript, so never refer to it. ` +
-    lengthClause(length)
+    lengthClause(length) +
+    instructionsClause(instructions)
   );
 }
 
 /** The one extra request to another model: the reply, asking for the summary. */
-export function summaryPrompt(length: SummaryLength, reply: string): string {
+export function summaryPrompt(length: SummaryLength, reply: string, instructions?: string): string {
   return [
-    `Write ${what("the")} below, to be read aloud by text-to-speech, ${SPOKEN_STYLE} ${lengthClause(length)}`,
+    `Write ${what("the")} below, to be read aloud by text-to-speech, ${SPOKEN_STYLE} ${lengthClause(length)}${instructionsClause(instructions)}`,
     "Answer with the summary only.",
     `<reply>\n${reply}\n</reply>`,
   ].join("\n\n");
 }
 
 /** The one extra request for Streaming: the reasoning gathered, asking for a spoken summary of about `words` words. */
-export function streamingPrompt(words: number, block: string): string {
+export function streamingPrompt(words: number, block: string, instructions?: string): string {
   return (
     `Write a spoken summary of this reasoning step below, to be read aloud by text-to-speech, ${SPOKEN_STYLE} ` +
-    `${wordsClause(words)}\nAnswer with the summary only.\n\n<reasoning>\n${block}\n</reasoning>`
+    `${wordsClause(words)}${instructionsClause(instructions)}\nAnswer with the summary only.\n\n<reasoning>\n${block}\n</reasoning>`
   );
 }
 
@@ -496,7 +506,8 @@ export class ReadAloud {
   /** The system-prompt guideline for the run that starts; undefined when none is needed. */
   guideline(): string | undefined {
     if (!this.sameModel()) return undefined;
-    return guidelineFor(this.options().length);
+    const { length, instructions } = this.options();
+    return guidelineFor(length, instructions);
   }
 
   /**
@@ -581,7 +592,11 @@ export class ReadAloud {
       return undefined;
     }
     try {
-      const answer = await this.host.summarize(opts.summarizer, streamingPrompt(words, text), signal);
+      const answer = await this.host.summarize(
+        opts.summarizer,
+        streamingPrompt(words, text, opts.instructions),
+        signal,
+      );
       const marked = splitSummary(answer).summary;
       const spoken = speakable((marked ?? answer).trim());
       if (!spoken) return undefined;
@@ -631,7 +646,11 @@ export class ReadAloud {
       return undefined;
     }
     try {
-      const answer = await this.host.summarize(opts.summarizer, summaryPrompt(opts.length, reply), signal);
+      const answer = await this.host.summarize(
+        opts.summarizer,
+        summaryPrompt(opts.length, reply, opts.instructions),
+        signal,
+      );
       // A model that marked its answer anyway: only the marked part.
       const marked = splitSummary(answer).summary;
       return (marked ?? answer).trim() || undefined;

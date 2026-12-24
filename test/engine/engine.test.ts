@@ -180,6 +180,10 @@ describe("the engine", () => {
     expect(await dictate("auto")).toBeUndefined();
     await expect(engine.speech.set("stt-language", "japanese!")).rejects.toThrow(/Invalid language tag/);
     expect(await engine.speech.set("stt-language", "auto")).toBe("Dictation language: auto");
+    expect(await engine.speech.set("summary-instructions", " Say oops. ")).toBe("Summary instructions: Say oops.");
+    expect(engine.speech.settings.readAloud.instructions).toBe("Say oops.");
+    expect(await engine.speech.set("summary-instructions", "off")).toBe("Summary instructions: none");
+    expect(engine.speech.settings.readAloud).not.toHaveProperty("instructions");
     expect(await dictate()).toBeUndefined();
   });
 

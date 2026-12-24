@@ -100,6 +100,17 @@ describe("read-aloud summaries", () => {
     expect(h.r.guideline()).toBeUndefined();
   });
 
+  it("gives the user's instructions to all three prompts, and none when cleared", () => {
+    const wish = "Say just 'oops' for a harmless mistake.";
+    const h = harness({}, { instructions: wish });
+    h.r.mode = "summary";
+    expect(h.r.guideline()).toContain(wish);
+    expect(summaryPrompt("minimum", "A reply.", wish)).toContain(wish);
+    expect(streamingPrompt(20, "A thought.", wish)).toContain(wish);
+    h.opts.instructions = undefined;
+    expect(h.r.guideline()).toBe(guidelineFor("minimum"));
+  });
+
   it("onRunStart replaces an earlier guideline and leaves the others", () => {
     const h = harness();
     h.r.mode = "summary";

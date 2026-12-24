@@ -293,11 +293,16 @@ function readAloudFrom(raw: unknown): ReadAloudOptions {
   if (summarizer) out.summarizer = summarizer;
   if (SUMMARY_LENGTHS.includes(r.length as SummaryLength)) out.length = r.length as SummaryLength;
   if (typeof r.truncate === "number" && TRUNCATE_SECONDS.includes(r.truncate)) out.truncate = r.truncate;
+  const instructions = str(r.instructions)?.trim();
+  if (instructions) out.instructions = instructions;
   return out;
 }
 
 const sameReadAloud = (a: ReadAloudOptions, b: ReadAloudOptions) =>
-  a.summarizer === b.summarizer && a.length === b.length && a.truncate === b.truncate;
+  a.summarizer === b.summarizer &&
+  a.length === b.length &&
+  a.truncate === b.truncate &&
+  a.instructions === b.instructions;
 
 function copyDefaults(): Settings {
   return {

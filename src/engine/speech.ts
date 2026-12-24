@@ -83,7 +83,8 @@ export type SettingName =
   | "submit-word"
   | "tts-source"
   | "stt-source"
-  | "device";
+  | "device"
+  | "summary-instructions";
 export const SETTING_NAMES: SettingName[] = [
   "tts-model",
   "voice",
@@ -95,6 +96,7 @@ export const SETTING_NAMES: SettingName[] = [
   "tts-source",
   "stt-source",
   "device",
+  "summary-instructions",
 ];
 
 /** What speaking says while the Speech source is Local and no local speech model is chosen. */
@@ -670,6 +672,16 @@ export class Speech {
         else delete s.dictationSubmitWord;
         this.save();
         return w ? `Submit word: ${w}` : "Submit word: off";
+      }
+      case "summary-instructions": {
+        const text = value.trim();
+        if (text && text !== "off") s.readAloud = { ...s.readAloud, instructions: text };
+        else {
+          const { instructions: _, ...rest } = s.readAloud;
+          s.readAloud = rest;
+        }
+        this.save();
+        return `Summary instructions: ${s.readAloud.instructions ?? "none"}`;
       }
       default:
         throw new Error(`unknown setting ${name || "(none)"}; choose one of: ${list(SETTING_NAMES)}`);
