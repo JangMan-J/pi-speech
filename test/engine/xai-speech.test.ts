@@ -192,6 +192,13 @@ describe("xai with an xAI login", () => {
     expect(local.plays.filter((p) => p.file)).toHaveLength(0);
     expect(saved(engine.speech.historyDir).filter((f) => f.endsWith(".wav"))).toHaveLength(1);
     expect(svc.openrouter().filter((x) => x.method === "POST")).toHaveLength(0);
+    // A summary in a chosen language names it, regional tag and all.
+    await engine.speech.say("Olá.", { language: "pt-BR" });
+    const summary = svc
+      .xai()
+      .filter((x) => x.url.endsWith("/v1/tts"))
+      .at(-1);
+    expect(summary?.body).toMatchObject({ text: "Olá.", language: "pt-BR" });
   });
 
   it("samples a multilingual voice in English, with the override in Japanese and language ja", async () => {

@@ -23,6 +23,12 @@ function parseTag(tag: string): { language: string; locale?: string } | undefine
   return region ? { language, locale: `${language}-${region}` } : { language };
 }
 
+/** A tag as it is kept and sent ("de", "pt-BR"), or undefined when it is not a language tag. */
+export function normalizeLanguageTag(tag: string): string | undefined {
+  const p = parseTag(tag);
+  return p && (p.locale ?? p.language);
+}
+
 function found(tag: string, evidence: string): VoiceLanguage | undefined {
   const p = parseTag(tag);
   return p ? { status: "evidence", ...p, evidence } : undefined;

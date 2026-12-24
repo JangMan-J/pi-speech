@@ -105,10 +105,39 @@ describe("read-aloud summaries", () => {
     const h = harness({}, { instructions: wish });
     h.r.mode = "summary";
     expect(h.r.guideline()).toContain(wish);
-    expect(summaryPrompt("minimum", "A reply.", wish)).toContain(wish);
-    expect(streamingPrompt(20, "A thought.", wish)).toContain(wish);
+    expect(summaryPrompt("minimum", "A reply.", { instructions: wish })).toContain(wish);
+    expect(streamingPrompt(20, "A thought.", { instructions: wish })).toContain(wish);
     h.opts.instructions = undefined;
     expect(h.r.guideline()).toBe(guidelineFor("minimum"));
+  });
+
+  it("asks for a summary in the chosen language, speaks it as that, and says once if the voice cannot", async () => {
+    for (const prompt of [
+      guidelineFor("minimum", { language: "pt-BR" }),
+      summaryPrompt("minimum", "A reply.", { language: "pt-BR" }),
+      streamingPrompt(20, "A thought.", { language: "pt-BR" }),
+    ]) {
+      expect(prompt).toContain("Brazilian Portuguese (pt-BR)");
+      expect(prompt).not.toContain("the reply's language");
+    }
+    const said: unknown[] = [];
+    const notes: string[] = [];
+    const r = new ReadAloud(
+      {
+        say: async (_text: string, opts) => {
+          said.push(opts?.language);
+          return { files: [], model: "m", voice: "v", player: "mpv" };
+        },
+        languageNotice: async () => "wrong voice",
+      },
+      (message) => notes.push(message),
+      () => ({ ...DEFAULT_READ_ALOUD, language: "de" }),
+    );
+    r.mode = "summary";
+    await r.onRunEnd(reply(SUMMARY));
+    await r.onRunEnd(reply(SUMMARY));
+    expect(said).toEqual(["de", "de"]);
+    expect(notes).toEqual(["Read-aloud: wrong voice"]);
   });
 
   it("onRunStart replaces an earlier guideline and leaves the others", () => {
@@ -299,6 +328,14 @@ describe("Truncate at", () => {
   it("cuts at a word when even the first sentence is longer than the limit", () => {
     const long = `${"word ".repeat(100)}end.`;
     expect(truncateToSeconds(long, 15).text.split(" ")).toHaveLength(37);
+  });
+
+  it("counts words where the script has no spaces", () => {
+    const sentence = "今天天气很好。";
+    const { text, cut } = truncateToSeconds(sentence.repeat(20), 4);
+    expect(cut).toBe(true);
+    expect(text).toMatch(/^(今天天气很好。)+$/);
+    expect(text.length).toBeLessThan(sentence.length * 5);
   });
 
   it("applies to the Summarized reply", async () => {

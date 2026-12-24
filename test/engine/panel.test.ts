@@ -267,7 +267,7 @@ describe("the panel view model: keys in the main view", () => {
     }
   });
 
-  it("Read aloud options is a submenu: Read, Summarized by, Length, Truncate at, Instructions", async () => {
+  it("Read aloud options is a submenu: Read, Summarized by, Length, Truncate at, Summary language, Instructions", async () => {
     const p = open();
     expect(p.row("Read aloud options")).toMatchObject({ value: "Off", opens: true });
     await p.press("enter");
@@ -279,12 +279,18 @@ describe("the panel view model: keys in the main view", () => {
       ["Summarized by", "Same model", true],
       ["Length", "Minimum ~15 s", false],
       ["Truncate at", "Off", false],
+      ["Summary language", "auto", true],
       ["Instructions", "none", true],
     ]);
     expect(v.status).toEqual({ tone: "info", text: "Off." });
     expect(p.hint()).toBe("← → Selects · Esc Main");
-    // Instructions: typed in place, saved, and cleared by entering nothing.
+    // Summary language and Instructions: typed in place and saved; entering nothing clears.
     await p.press("down", "down", "down", "down");
+    await p.press("enter");
+    await p.type("pt-br");
+    await p.press("enter");
+    expect(p.row("Summary language")?.value).toBe("pt-BR");
+    await p.press("down");
     await p.press("enter");
     await p.type("Be brief.");
     await p.press("enter");
@@ -2135,10 +2141,10 @@ describe("the panel view model: history, files, and the dictation language", () 
     await p.goTo("Read aloud options");
     await p.press({ text: " " });
     expect(p.panel.view().crumb).toBe("Read aloud options");
-    expect(p.panel.view().rows.map((r) => Boolean(r.muted))).toEqual([false, true, true, true, true]);
+    expect(p.panel.view().rows.map((r) => Boolean(r.muted))).toEqual([false, true, true, true, true, true]);
     await p.press({ text: " " });
     expect(p.panel.view().rows[0].value).toBe("Summarized");
-    expect(p.panel.view().rows.map((r) => Boolean(r.muted))).toEqual([false, false, false, false, false]);
+    expect(p.panel.view().rows.map((r) => Boolean(r.muted))).toEqual([false, false, false, false, false, false]);
     await p.press("down"); // Summarized by: Space opens picker
     await p.press({ text: " " });
     expect(p.panel.view().picker?.title).toBe("Summarized by");

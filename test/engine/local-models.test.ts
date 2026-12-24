@@ -399,6 +399,7 @@ describe("capability metadata contract", () => {
     expect(isSingleVoicePiper(tts)).toBe(true);
     expect(piperVoiceLabel({ ...tts, id: "piper-en_US-custom-medium" })).toBe("custom-medium (US, 12 voices)");
     expect(localSpeechLanguage(tts, "ko")).toBe("ko");
+    expect(localSpeechLanguage(tts, "ko-KR")).toBe("ko");
     expect(localSpeechLanguage(tts, "de")).toBeUndefined();
     expect(inlineTags(tts)).toBe("[tags]");
   });

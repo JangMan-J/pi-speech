@@ -46,6 +46,8 @@ pi install npm:@jangmanj/pi-speech
 
 在 `/speech` 的 **Read aloud** 中填写 **Instructions**，或运行 `/speech --set summary-instructions 无关紧要的脚本小错只说一声“哎呀”`，即可告诉摘要模型你希望它怎么说（`off` 清除）。两种模式都适用，只影响朗读内容，不影响回复本身。
 
+**Summary language**（或 `/speech --set summary-language de`，`auto` 清除）让摘要用指定语言撰写和朗读。xAI 语音和本地 Supertonic 模型还会收到语言提示；其他语音按自身方式朗读文本，若已知语音使用的是另一种语言，会给出提醒。
+
 配合按住说话和 "send it"，你可以给 Pi 下达提示词后离开键盘，用耳朵跟进整个回合。
 
 ## 免费本地模型

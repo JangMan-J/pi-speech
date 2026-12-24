@@ -133,6 +133,9 @@ describe("the settings file", () => {
     f.save(s);
     expect(f.load().readAloud).toEqual({ summarizer: "anthropic/claude-haiku", length: "full", truncate: 60 });
     // Instructions alone differ from the defaults, so they are saved; cleared, they are gone.
+    s.readAloud = { length: "minimum", truncate: 0, language: "de" };
+    f.save(s);
+    expect(f.load().readAloud.language).toBe("de");
     s.readAloud = { length: "minimum", truncate: 0, instructions: "Be brief." };
     f.save(s);
     expect(f.load().readAloud).toEqual({ length: "minimum", truncate: 0, instructions: "Be brief." });

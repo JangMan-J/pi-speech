@@ -78,7 +78,7 @@ describe("parsing /speech", () => {
       "--read-aloud on|off",
       "--bridge auto|on|off|status",
       "--language <voice> <tag|auto>",
-      "--set tts-model|voice|stt-model|stt-language|tools|dictation-live|submit-word|tts-source|stt-source|device|summary-instructions <value>",
+      "--set tts-model|voice|stt-model|stt-language|tools|dictation-live|submit-word|tts-source|stt-source|device|summary-instructions|summary-language <value>",
     ]) {
       expect(u).toContain(a);
     }

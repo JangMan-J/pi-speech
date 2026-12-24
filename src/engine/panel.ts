@@ -130,6 +130,7 @@ export type RowId =
   | "summarizer"
   | "summaryLength"
   | "summaryInstructions"
+  | "summaryLanguage"
   | "truncate";
 
 /** What the panel shows: the main view, or one of its submenus. */
@@ -340,7 +341,12 @@ type Mode =
   | { kind: "picker"; picker: PickerState; back: Mode }
   | { kind: "input"; purpose: "speak"; edit: LineEdit; back: Mode }
   | { kind: "input"; purpose: "language"; voice: string; edit: LineEdit; back: Mode }
-  | { kind: "input"; purpose: "transcribe" | "dictation" | "submitWord" | "instructions"; edit: LineEdit; back: Mode }
+  | {
+      kind: "input";
+      purpose: "transcribe" | "dictation" | "submitWord" | "instructions" | "summaryLanguage";
+      edit: LineEdit;
+      back: Mode;
+    }
   | { kind: "input"; purpose: "pairAddress"; edit: LineEdit; back: Mode }
   | { kind: "input"; purpose: "pairCode"; address: string; edit: LineEdit; back: Mode }
   | HostInput<"connect">
@@ -380,7 +386,14 @@ const BRIDGE_IDS: RowId[] = [
   "recordOn",
   "modelsOn",
 ];
-const READ_ALOUD_IDS: RowId[] = ["readMode", "summarizer", "summaryLength", "truncate", "summaryInstructions"];
+const READ_ALOUD_IDS: RowId[] = [
+  "readMode",
+  "summarizer",
+  "summaryLength",
+  "truncate",
+  "summaryLanguage",
+  "summaryInstructions",
+];
 const DICTATION_IDS: RowId[] = [
   "dictationLive",
   "language",
@@ -1231,6 +1244,24 @@ export class Panel {
           this.clearStatus();
         },
       },
+      summaryLanguage: {
+        label: "Summary language",
+        opens: true,
+        render: () => ({
+          value: s().readAloud.language ?? "auto",
+          ...(this.engine.readAloud.mode === "off" ? { muted: true } : {}),
+        }),
+        hints: () => [{ key: "Enter", action: "edit" }],
+        info: () => "The language summaries are written and spoken in. auto: the reply's.",
+        activate: () => {
+          this.mode = {
+            kind: "input",
+            purpose: "summaryLanguage",
+            edit: new LineEdit(s().readAloud.language ?? ""),
+            back: this.home(),
+          };
+        },
+      },
       summaryInstructions: {
         label: "Instructions",
         opens: true,
@@ -1354,6 +1385,9 @@ export class Panel {
         case "submitWord":
           view.input = input("Submit word", SUBMIT_WORD_HINT, "dictationSubmitWord");
           break;
+        case "summaryLanguage":
+          view.input = input("Summary language", LANGUAGE_HINT, "summaryLanguage");
+          break;
         case "instructions":
           view.input = input("Instructions", INSTRUCTIONS_HINT, "summaryInstructions");
           break;
@@ -1411,6 +1445,7 @@ export class Panel {
           "dictation",
           "submitWord",
           "instructions",
+          "summaryLanguage",
         ].includes(mode.purpose)
       ) {
         return this.tab(mode.back);
@@ -2719,9 +2754,10 @@ export class Panel {
       );
       return;
     }
-    if (m.purpose === "instructions") {
+    if (m.purpose === "instructions" || m.purpose === "summaryLanguage") {
+      const name = m.purpose === "instructions" ? "summary-instructions" : "summary-language";
       this.track(
-        this.speech.set("summary-instructions", m.edit.value).then(
+        this.speech.set(name, m.edit.value.trim()).then(
           (summary) => {
             if (this.mode === m) this.mode = m.back;
             this.setStatus("success", `✓ ${summary}`);

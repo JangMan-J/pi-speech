@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { extname, isAbsolute, join, resolve } from "node:path";
-import { type VoiceLanguage, voiceLanguage, voiceSample } from "../voice-language/index";
+import { normalizeLanguageTag, type VoiceLanguage, voiceLanguage, voiceSample } from "../voice-language/index";
 import type { PlayStart } from "./audio";
 import type { KeyRegistry } from "./credentials";
 import { buildEndpoints, type Endpoint, endpointNameProblem, PRESETS } from "./endpoints";
@@ -84,7 +84,8 @@ export type SettingName =
   | "tts-source"
   | "stt-source"
   | "device"
-  | "summary-instructions";
+  | "summary-instructions"
+  | "summary-language";
 export const SETTING_NAMES: SettingName[] = [
   "tts-model",
   "voice",
@@ -97,6 +98,7 @@ export const SETTING_NAMES: SettingName[] = [
   "stt-source",
   "device",
   "summary-instructions",
+  "summary-language",
 ];
 
 /** What speaking says while the Speech source is Local and no local speech model is chosen. */
@@ -683,6 +685,17 @@ export class Speech {
         this.save();
         return `Summary instructions: ${s.readAloud.instructions ?? "none"}`;
       }
+      case "summary-language": {
+        const { language: _, ...rest } = s.readAloud;
+        if (value === "auto" || !value.trim()) s.readAloud = rest;
+        else {
+          const language = normalizeLanguageTag(value);
+          if (!language) throw new Error(`Invalid language tag ${value}; use a tag such as ja or pt-BR, or auto`);
+          s.readAloud = { ...rest, language };
+        }
+        this.save();
+        return `Summary language: ${s.readAloud.language ?? "auto"}`;
+      }
       default:
         throw new Error(`unknown setting ${name || "(none)"}; choose one of: ${list(SETTING_NAMES)}`);
     }
@@ -790,6 +803,22 @@ export class Speech {
     });
   }
 
+  /** Why the chosen voice is unlikely to speak `language` well; undefined when nothing says so. */
+  async languageNotice(language: string): Promise<string | undefined> {
+    const base = language.split("-")[0];
+    const target = this.localTarget();
+    if (target) {
+      const entry = (await this.local.list("speech").catch(() => [])).find((m) => m.id === target.model);
+      const spoken = entry?.languages ?? [];
+      if (spoken.length === 0 || spoken.some((l) => l === "mul" || l.split("-")[0] === base)) return undefined;
+      return `${target.model} does not speak ${language}; choose another speech model in /speech`;
+    }
+    const { speechModel, voice } = this.settings;
+    const vl = this.languageOf(speechModel, voice);
+    if (!vl.language || vl.language === base) return undefined;
+    return `the voice ${voice} is ${languageLabel(vl)}, not ${language}; choose another voice in /speech`;
+  }
+
   private async requireVoice(model: string, voice: string): Promise<void> {
     const voices = await this.voicesFor(model);
     if (!voices.includes(voice) && !(voice && this.anyVoice(model))) {
@@ -883,7 +912,7 @@ export class Speech {
   /** Synthesize, save in the history, and play through the player unless `play` is false. Throws on failure. */
   async speak(
     text: string,
-    opts: CallOptions & { model?: string; voice?: string; play?: boolean } = {},
+    opts: CallOptions & { model?: string; voice?: string; play?: boolean; language?: string } = {},
   ): Promise<SpeechResult> {
     if (!text.trim()) throw new Error("Nothing to say: the text is empty");
     // Local: the chosen on-device model (a provider model the caller names does not apply).
@@ -892,9 +921,9 @@ export class Speech {
     const play = opts.play !== false;
     const provider = target ? this.localSpeech : this.provider(model);
     await provider.ensureCredential();
-    // Plain speech never names a language: the text is spoken as written, never translated.
+    // Only a summary asked for in a chosen language names one; other text is spoken as written.
     const via = target ? undefined : this.via("tts", model);
-    const req = { text, model, voice, language: "auto", signal: opts.signal, via };
+    const req = { text, model, voice, language: opts.language ?? "auto", signal: opts.signal, via };
     if (!play) {
       const audio = await this.synthesize(provider, req);
       const saved = await this.history.save(text, audio.audio, audio.format);
@@ -923,8 +952,10 @@ export class Speech {
    * Stopped before every piece was synthesized, it saves nothing and is `stopped`. A failed synthesis throws
    * ReadingFailed with the provider's message regardless of text length.
    */
-  async say(text: string, opts: CallOptions = {}): Promise<SpeechResult> {
+  async say(text: string, opts: CallOptions & { language?: string } = {}): Promise<SpeechResult> {
     const target = this.localTarget();
+    // Without a language the service is left to tell it from the text.
+    const language = opts.language ?? "auto";
     if (text.trim().length <= READING_MIN_CHARS) {
       try {
         return await this.speak(text, opts);
@@ -941,8 +972,7 @@ export class Speech {
       // Reading is one piece that streams from its first sentence.
       const r = await streamReading({
         pieces: [text],
-        synthesize: (piece, signal) =>
-          this.localSpeech.synthesizeStream({ text: piece, ...target, language: "auto", signal }),
+        synthesize: (piece, signal) => this.localSpeech.synthesizeStream({ text: piece, ...target, language, signal }),
         player: this.player,
         save: (audio) => this.history.save(text, audio.audio, audio.format),
         who: this.localSpeech.name,
@@ -958,9 +988,7 @@ export class Speech {
     const via = this.via("tts", model);
     const r = await streamReading({
       pieces: splitForSpeech(text),
-      // Plain speech never names a language, as in `speak`.
-      synthesize: (piece, signal) =>
-        provider.synthesizeStream({ text: piece, model, voice, language: "auto", signal, via }),
+      synthesize: (piece, signal) => provider.synthesizeStream({ text: piece, model, voice, language, signal, via }),
       player: this.player,
       save: (audio) => this.history.save(text, audio.audio, audio.format),
       who: provider.name,

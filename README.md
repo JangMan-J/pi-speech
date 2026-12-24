@@ -46,6 +46,8 @@ Instead of staring at a terminal while an agent spends a minute thinking and cal
 
 Tell the summarizer how you want to be spoken to with **Instructions** under **Read aloud** in `/speech`, or `/speech --set summary-instructions When a harmless script mistake happens, just say "oops".` (`off` clears it). It applies to both modes and changes only what is spoken, not the reply.
 
+**Summary language** (or `/speech --set summary-language de`, `auto` to clear) has summaries written and spoken in that language. xAI voices and the local Supertonic model are also told the language; other voices read the text with their own, and you are warned when a voice is known to speak another language.
+
 Combined with push-to-talk and `"send it"`, you can prompt Pi, step away from the keyboard, and follow the whole turn by ear.
 
 ## Free local models

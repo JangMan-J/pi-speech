@@ -9,6 +9,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { normalizeLanguageTag } from "../voice-language/index";
 import type { EndpointConfig } from "./endpoints";
 import { applyJingConfig, readJingConfig, writeJingConfig } from "./jing-config";
 import {
@@ -295,6 +296,8 @@ function readAloudFrom(raw: unknown): ReadAloudOptions {
   if (typeof r.truncate === "number" && TRUNCATE_SECONDS.includes(r.truncate)) out.truncate = r.truncate;
   const instructions = str(r.instructions)?.trim();
   if (instructions) out.instructions = instructions;
+  const language = normalizeLanguageTag(str(r.language) ?? "");
+  if (language) out.language = language;
   return out;
 }
 
@@ -302,7 +305,8 @@ const sameReadAloud = (a: ReadAloudOptions, b: ReadAloudOptions) =>
   a.summarizer === b.summarizer &&
   a.length === b.length &&
   a.truncate === b.truncate &&
-  a.instructions === b.instructions;
+  a.instructions === b.instructions &&
+  a.language === b.language;
 
 function copyDefaults(): Settings {
   return {

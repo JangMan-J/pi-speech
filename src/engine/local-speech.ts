@@ -21,9 +21,9 @@ export function localSpeechLanguage(
   requested: string | undefined,
 ): string | undefined {
   const selectable = model?.languageMode ? model.languageMode === "selectable" : model?.id.startsWith("supertonic");
-  return selectable && requested && requested !== "auto" && model?.languages.includes(requested)
-    ? requested
-    : undefined;
+  if (!selectable || !requested || requested === "auto") return undefined;
+  // The catalogue lists base codes ("pt"), so a regional tag falls back to its language.
+  return [requested, requested.split("-")[0]].find((l) => model?.languages.includes(l));
 }
 
 export class LocalSpeechError extends Error {

@@ -44,7 +44,12 @@ export interface ReadAloudOptions {
   truncate: number;
   /** The user's own wishes for the spoken summary, given to whoever writes it. */
   instructions?: string;
+  /** The language tag the summary is written and spoken in; undefined: the reply's language. */
+  language?: string;
 }
+
+/** What the user asks of a summary beyond its length. */
+export type SummaryWishes = Pick<ReadAloudOptions, "language" | "instructions">;
 
 export const DEFAULT_READ_ALOUD: Readonly<ReadAloudOptions> = Object.freeze({ length: "minimum", truncate: 0 });
 
@@ -343,7 +348,12 @@ function wordsClause(n: number): string {
   return `Make it about as long as this ${n}-word placeholder (about ${seconds} seconds spoken): ${loremWords(n)}`;
 }
 
-const SPOKEN_STYLE = "written to be heard: plain sentences in the reply's language, no markdown, code, lists or links.";
+function spokenStyle(language: string | undefined): string {
+  const spoken = language
+    ? `${new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language} (${language}), whatever language the text is in`
+    : "the reply's language";
+  return `written to be heard: plain sentences in ${spoken}, no markdown, code, lists or links.`;
+}
 
 /** The user's wishes, after the length so that they can ask for less than it. */
 function instructionsClause(instructions: string | undefined): string {
@@ -353,29 +363,29 @@ function instructionsClause(instructions: string | undefined): string {
 }
 
 /** The system-prompt guideline that asks the model for a marked summary at the end of each reply. */
-export function guidelineFor(length: SummaryLength, instructions?: string): string {
+export function guidelineFor(length: SummaryLength, wishes: SummaryWishes = {}): string {
   return (
     `${GUIDELINE_PREFIX} end every final reply to the user with ${what("your")}, between ${SUMMARY_OPEN} ` +
-    `and ${SUMMARY_CLOSE}, ${SPOKEN_STYLE} It is read aloud and hidden from the transcript, so never refer to it. ` +
+    `and ${SUMMARY_CLOSE}, ${spokenStyle(wishes.language)} It is read aloud and hidden from the transcript, so never refer to it. ` +
     lengthClause(length) +
-    instructionsClause(instructions)
+    instructionsClause(wishes.instructions)
   );
 }
 
 /** The one extra request to another model: the reply, asking for the summary. */
-export function summaryPrompt(length: SummaryLength, reply: string, instructions?: string): string {
+export function summaryPrompt(length: SummaryLength, reply: string, wishes: SummaryWishes = {}): string {
   return [
-    `Write ${what("the")} below, to be read aloud by text-to-speech, ${SPOKEN_STYLE} ${lengthClause(length)}${instructionsClause(instructions)}`,
+    `Write ${what("the")} below, to be read aloud by text-to-speech, ${spokenStyle(wishes.language)} ${lengthClause(length)}${instructionsClause(wishes.instructions)}`,
     "Answer with the summary only.",
     `<reply>\n${reply}\n</reply>`,
   ].join("\n\n");
 }
 
 /** The one extra request for Streaming: the reasoning gathered, asking for a spoken summary of about `words` words. */
-export function streamingPrompt(words: number, block: string, instructions?: string): string {
+export function streamingPrompt(words: number, block: string, wishes: SummaryWishes = {}): string {
   return (
-    `Write a spoken summary of this reasoning step below, to be read aloud by text-to-speech, ${SPOKEN_STYLE} ` +
-    `${wordsClause(words)}${instructionsClause(instructions)}\nAnswer with the summary only.\n\n<reasoning>\n${block}\n</reasoning>`
+    `Write a spoken summary of this reasoning step below, to be read aloud by text-to-speech, ${spokenStyle(wishes.language)} ` +
+    `${wordsClause(words)}${instructionsClause(wishes.instructions)}\nAnswer with the summary only.\n\n<reasoning>\n${block}\n</reasoning>`
   );
 }
 
@@ -400,8 +410,18 @@ export function splitSummary(text: string): { reply: string; summary?: string } 
   return { reply: (reply + rest).replace(/\s+$/, ""), summary };
 }
 
-const SENTENCE_END = /[.!?…。！？]+["'”’)\]]*(?=\s|$)/g;
-const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+// Latin punctuation ends a sentence before a space; CJK punctuation needs none.
+const SENTENCE_END = /[.!?…]+["'”’)\]]*(?=\s|$)|[。！？]+["'”’)\]」』）]*/g;
+/** Scripts written without spaces between words. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+
+/** Where each word of `text` starts and ends. */
+function wordSpans(text: string): Array<[number, number]> {
+  if (!UNSPACED.test(text)) return Array.from(text.matchAll(/\S+/g), (m) => [m.index, m.index + m[0].length]);
+  return Array.from(new Intl.Segmenter(undefined, { granularity: "word" }).segment(text))
+    .filter((s) => s.isWordLike)
+    .map((s) => [s.index, s.index + s.segment.length]);
+}
 
 /**
  * Text that takes at most `seconds` to speak (at WORDS_PER_SECOND): cut at the last sentence end before the
@@ -409,16 +429,17 @@ const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
  */
 export function truncateToSeconds(text: string, seconds: number): { text: string; cut: boolean } {
   const max = Math.floor(seconds * WORDS_PER_SECOND);
-  if (seconds <= 0 || wordCount(text) <= max) return { text, cut: false };
+  const words = seconds > 0 ? wordSpans(text) : [];
+  if (words.length <= max) return { text, cut: false };
   let end = 0;
   for (const m of text.matchAll(SENTENCE_END)) {
-    const e = (m.index ?? 0) + m[0].length;
-    if (wordCount(text.slice(0, e)) > max) break;
+    const e = m.index + m[0].length;
+    if (e > words[max][0]) break;
     end = e;
   }
   if (end === 0) {
-    const words = text.trim().split(/\s+/).slice(0, max);
-    return { text: words.join(" "), cut: true };
+    const kept = text.slice(0, words[max - 1][1]).trim();
+    return { text: kept.replace(/\s+/g, " "), cut: true };
   }
   return { text: text.slice(0, end).trimEnd(), cut: true };
 }
@@ -435,9 +456,11 @@ export class ReadAloud {
   private readonly narrator: Narrator;
   /** Streaming has warned this run that it has no model to summarize with. */
   private warned = false;
+  /** The last voice-language notice given, so it is not repeated with every summary. */
+  private noticed?: string;
 
   constructor(
-    private readonly speech: Pick<Speech, "say">,
+    private readonly speech: Pick<Speech, "say"> & Partial<Pick<Speech, "languageNotice">>,
     private readonly notify: Notify,
     private readonly options: () => ReadAloudOptions = () => DEFAULT_READ_ALOUD,
     /** Something plays now; and the clock and timers, replaceable for tests. */
@@ -506,8 +529,8 @@ export class ReadAloud {
   /** The system-prompt guideline for the run that starts; undefined when none is needed. */
   guideline(): string | undefined {
     if (!this.sameModel()) return undefined;
-    const { length, instructions } = this.options();
-    return guidelineFor(length, instructions);
+    const options = this.options();
+    return guidelineFor(options.length, options);
   }
 
   /**
@@ -564,7 +587,7 @@ export class ReadAloud {
     if (!text) return;
     if (opts.truncate) text = truncateToSeconds(text, opts.truncate).text;
     try {
-      const r = await this.speech.say(text, { signal });
+      const r = await this.speech.say(text, { signal, ...(await this.spokenLanguage()) });
       if (!r.stopped && !r.player && r.notPlayed !== REPLACED) {
         this.notify(`Read-aloud could not play the reply: ${r.notPlayed ?? "unknown reason"}`, "error");
       }
@@ -573,6 +596,16 @@ export class ReadAloud {
       if (err instanceof ReadingFailed) this.notify(readingFailedMessage("Read-aloud", "reply", err.reason), "error");
       else this.notify(`Read-aloud failed: ${errorMessage(err)}`, "error");
     }
+  }
+
+  /** The language to speak a summary in, warning when the chosen voice speaks another. */
+  private async spokenLanguage(): Promise<{ language?: string }> {
+    const { language } = this.options();
+    if (!language) return {};
+    const notice = await this.speech.languageNotice?.(language);
+    if (notice && notice !== this.noticed) this.notify(`Read-aloud: ${notice}`, "warning");
+    this.noticed = notice;
+    return { language };
   }
 
   /** Streaming: a reasoning block finished streaming; the narrator decides when its summary is made. */
@@ -592,11 +625,7 @@ export class ReadAloud {
       return undefined;
     }
     try {
-      const answer = await this.host.summarize(
-        opts.summarizer,
-        streamingPrompt(words, text, opts.instructions),
-        signal,
-      );
+      const answer = await this.host.summarize(opts.summarizer, streamingPrompt(words, text, opts), signal);
       const marked = splitSummary(answer).summary;
       const spoken = speakable((marked ?? answer).trim());
       if (!spoken) return undefined;
@@ -612,7 +641,8 @@ export class ReadAloud {
   /** Streaming: speak one summary, crossfading over what plays when `fade`. */
   private async narrate(text: string, fade: boolean, signal?: AbortSignal): Promise<void> {
     try {
-      const r = await this.speech.say(text, { signal, ...(fade ? { fadeMs: FADE_MS } : {}) });
+      const language = await this.spokenLanguage();
+      const r = await this.speech.say(text, { signal, ...language, ...(fade ? { fadeMs: FADE_MS } : {}) });
       if (!r.stopped && !r.player && r.notPlayed !== REPLACED) {
         this.notify(`Streaming could not play: ${r.notPlayed ?? "unknown reason"}`, "error");
       }
@@ -646,11 +676,7 @@ export class ReadAloud {
       return undefined;
     }
     try {
-      const answer = await this.host.summarize(
-        opts.summarizer,
-        summaryPrompt(opts.length, reply, opts.instructions),
-        signal,
-      );
+      const answer = await this.host.summarize(opts.summarizer, summaryPrompt(opts.length, reply, opts), signal);
       // A model that marked its answer anyway: only the marked part.
       const marked = splitSummary(answer).summary;
       return (marked ?? answer).trim() || undefined;
