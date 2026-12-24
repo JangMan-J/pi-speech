@@ -4,6 +4,8 @@ import path from 'node:path';
 import { check, command, errors, finish, notes, setup } from '../lib/lib.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Read-aloud speaks the marked summary of a reply, never the reply itself.
+const marked = (text) => `Full reply.\n<spoken_summary>${text}</spoken_summary>`;
 const ctx = await setup();
 try {
   const slow = path.join(ctx.work, 'slow-player');
@@ -15,10 +17,10 @@ try {
   check(errors(n).length > 0, 'replay with nothing to replay is an error', notes(n));
 
   await command(s, '/speech --read-aloud on');
-  ctx.llm.script([{ text: 'First reply, long enough.' }]);
+  ctx.llm.script([{ text: marked('First reply, long enough.') }]);
   await s.prompt('one', 60000);
   await sleep(1200);
-  ctx.llm.script([{ text: 'Second reply interrupts.' }]);
+  ctx.llm.script([{ text: marked('Second reply interrupts.') }]);
   await s.prompt('two', 60000);
   await sleep(1500);
   const log = fs.existsSync(slowLog) ? fs.readFileSync(slowLog, 'utf8') : '';
@@ -28,12 +30,12 @@ try {
 
   ctx.or.failNext(1, 500, { error: { message: 'speech backend down', code: 500 } });
   const from = s.uiRequests.length;
-  ctx.llm.script([{ text: 'This one fails.' }]);
+  ctx.llm.script([{ text: marked('This one fails.') }]);
   await s.prompt('three', 60000);
   await sleep(1200);
   const errs = s.uiRequests.slice(from).filter((u) => u.method === 'notify' && u.notifyType === 'error');
   check(errs.some((e) => /speech backend down|500/.test(e.message)), 'a read-aloud synthesis failure is notified as an error', errs.map((e) => e.message));
-  ctx.llm.script([{ text: 'Recovered fine.' }]);
+  ctx.llm.script([{ text: marked('Recovered fine.') }]);
   await s.prompt('four', 60000);
   await sleep(1200);
   check(ctx.speechRequests().some((r) => r.body?.input === 'Recovered fine.'), 'read-aloud keeps working after a failure');
@@ -62,7 +64,7 @@ try {
   s = await ctx.pi({ env: { PI_SPEECH_STREAM_PLAYER: bad } });
   await command(s, '/speech --read-aloud on');
   const f2 = s.uiRequests.length;
-  ctx.llm.script([{ text: 'Player will fail.' }]);
+  ctx.llm.script([{ text: marked('Player will fail.') }]);
   await s.prompt('five', 60000);
   await sleep(2000);
   const e2 = s.uiRequests.slice(f2).filter((u) => u.method === 'notify' && u.notifyType === 'error');

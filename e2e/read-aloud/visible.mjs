@@ -4,6 +4,8 @@ import path from 'node:path';
 import { check, command, errors, finish, notes, setup } from '../lib/lib.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Read-aloud speaks the marked summary of a reply, never the reply itself.
+const marked = (text) => `Full reply.\n<spoken_summary>${text}</spoken_summary>`;
 const ctx = await setup();
 try {
   let s = await ctx.pi();
@@ -17,14 +19,14 @@ try {
 
   let n = await command(s, '/speech --read-aloud on');
   check(errors(n).length === 0 && /Read-aloud: on/.test(notes(await command(s, '/speech --status'))), 'read-aloud can be turned on');
-  ctx.llm.script([{ text: 'The answer is forty two.' }]);
+  ctx.llm.script([{ text: marked('The answer is forty two.') }]);
   await s.prompt('question', 60000);
   await sleep(1500);
   check(JSON.stringify(inputs()) === JSON.stringify(['The answer is forty two.']), 'a completed reply is spoken', inputs());
   check(ctx.history().filter((f) => f.endsWith('.wav')).length === 1, 'the spoken reply is saved in the history', ctx.history());
   check(ctx.playerLog().length === 1, 'the spoken reply is played', ctx.playerLog());
 
-  ctx.llm.script([{ text: 'Checking now.', toolCalls: [{ name: 'speech_transcribe', arguments: { path: '/nonexistent/x.wav' } }] }, { text: 'Final words here.' }]);
+  ctx.llm.script([{ text: 'Checking now.', toolCalls: [{ name: 'speech_transcribe', arguments: { path: '/nonexistent/x.wav' } }] }, { text: marked('Final words here.') }]);
   await s.prompt('use a tool', 60000);
   await sleep(1500);
   check(JSON.stringify(inputs().slice(1)) === JSON.stringify(['Final words here.']), 'only the final reply of a run is spoken', inputs());
@@ -59,7 +61,7 @@ try {
   s = await ctx.pi({ session: true });
   const spokenFrom = ctx.speechRequests().length;
   n = await command(s, '/speech --read-aloud summary');
-  check(errors(n).length === 0 && /Read-aloud: summary/.test(notes(n)), 'read-aloud can be set to Summary', notes(n));
+  check(errors(n).length === 0 && /Read-aloud: summarized/.test(notes(n)), 'read-aloud can be set to Summary', notes(n));
   const asked = ctx.llm.requests.length;
   ctx.llm.script([{ text: 'Here is the long answer with every detail.\n\n<spoken_summary>In short, it works.</spoken_summary>' }]);
   await s.prompt('summarize please', 60000);
@@ -104,10 +106,10 @@ try {
   fs.writeFileSync(sf, JSON.stringify({ ...saved, version: 1, readAloud: { length: 'abridged', truncate: 15 } }));
   await s.close();
   s = await ctx.pi();
-  await command(s, '/speech --read-aloud all');
+  await command(s, '/speech --read-aloud summary');
   const from3 = ctx.speechRequests().length;
   const sentences = Array.from({ length: 12 }, (_, i) => `Sentence number ${i} has exactly seven words.`);
-  ctx.llm.script([{ text: sentences.join(' ') }]);
+  ctx.llm.script([{ text: marked(sentences.join(' ')) }]);
   await s.prompt('long', 60000);
   await sleep(1500);
   const said3 = ctx.speechRequests().slice(from3).map((r) => r.body?.input).join(' ');
