@@ -56,34 +56,34 @@ pi install npm:@jangmanj/pi-speech
 
 **语音转写（STT）**：
 
-| 模型 | 覆盖与说明 |
-| --- | --- |
-| **Parakeet TDT 0.6B** | `v3` 覆盖 25 种欧洲语言，另有英语 `v2`、`Ultra`、`Redux` 和 `110M`；CPU 上亚秒级整句转写，支持实时上屏。 |
-| **Nemotron 3.5 ASR 0.6B** | 真流式 transducer，覆盖 36 种语言，用于实时听写。 |
-| **Whisper**（`large-v3`、`large-v3 turbo`、`distil-large-v3.5`、`medium`、`small`、`base`、`tiny`） | 99 种语言，CPU（`int8`）与 GPU（`fp32`）。 |
-| **Canary 1B v2 与 180M Flash** | — |
-| **Qwen3-ASR 0.6B** | 30 种语言。 |
-| **Cohere Transcribe** | 14 种语言。 |
-| **SenseVoice** | — |
-| **Omnilingual ASR v2** | 1,600+ 种语言。 |
-| **Dolphin** | — |
-| **Moonshine v2** | 轻量。 |
+| 模型                                                                                                | 覆盖与说明                                                                                               |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Parakeet TDT 0.6B**                                                                               | `v3` 覆盖 25 种欧洲语言，另有英语 `v2`、`Ultra`、`Redux` 和 `110M`；CPU 上亚秒级整句转写，支持实时上屏。 |
+| **Nemotron 3.5 ASR 0.6B**                                                                           | 真流式 transducer，覆盖 36 种语言，用于实时听写。                                                        |
+| **Whisper**（`large-v3`、`large-v3 turbo`、`distil-large-v3.5`、`medium`、`small`、`base`、`tiny`） | 99 种语言，CPU（`int8`）与 GPU（`fp32`）。                                                               |
+| **Canary 1B v2 与 180M Flash**                                                                      | —                                                                                                        |
+| **Qwen3-ASR 0.6B**                                                                                  | 30 种语言。                                                                                              |
+| **Cohere Transcribe**                                                                               | 14 种语言。                                                                                              |
+| **SenseVoice**                                                                                      | —                                                                                                        |
+| **Omnilingual ASR v2**                                                                              | 1,600+ 种语言。                                                                                          |
+| **Dolphin**                                                                                         | —                                                                                                        |
+| **Moonshine v2**                                                                                    | 轻量。                                                                                                   |
 
 **语音合成（TTS）**：
 
-| 模型 | 覆盖与说明 |
-| --- | --- |
-| **Phonon 31M** | 13 个自然英语音色，直接从 CPU 低延迟流式输出。 |
-| **Kokoro**（`v1.1`、`v1.0`） | `v1.1` 有 103 个音色，`v1.0` 覆盖 8 种语言；CPU 或 GPU 上的多说话人音色。 |
-| **Orpheus 3B** | 8 个富有表现力的 GPU 音色，支持 `<laugh>`、`<chuckle>`、`<sigh>` 等内联声音标签。 |
-| **Zonos 3 Mini** | 44.1 kHz 音频，8 种语言；GPU 合成。 |
-| **Qwen3-TTS 1.7B** | 10 种语言；GPU 合成。 |
-| **Supertonic 3** | 31 种语言。 |
-| **Pocket TTS** | — |
-| **ZipVoice distill** | — |
-| **Matcha-TTS** | — |
-| **Kitten v0.8** | — |
-| **Piper** | 含 904 说话人的 LibriTTS 和 109 说话人的 VCTK 语音包。 |
+| 模型                         | 覆盖与说明                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| **Phonon 31M**               | 13 个自然英语音色，直接从 CPU 低延迟流式输出。                                    |
+| **Kokoro**（`v1.1`、`v1.0`） | `v1.1` 有 103 个音色，`v1.0` 覆盖 8 种语言；CPU 或 GPU 上的多说话人音色。         |
+| **Orpheus 3B**               | 8 个富有表现力的 GPU 音色，支持 `<laugh>`、`<chuckle>`、`<sigh>` 等内联声音标签。 |
+| **Zonos 3 Mini**             | 44.1 kHz 音频，8 种语言；GPU 合成。                                               |
+| **Qwen3-TTS 1.7B**           | 10 种语言；GPU 合成。                                                             |
+| **Supertonic 3**             | 31 种语言。                                                                       |
+| **Pocket TTS**               | —                                                                                 |
+| **ZipVoice distill**         | —                                                                                 |
+| **Matcha-TTS**               | —                                                                                 |
+| **Kitten v0.8**              | —                                                                                 |
+| **Piper**                    | 含 904 说话人的 LibriTTS 和 109 说话人的 VCTK 语音包。                            |
 
 - **NVIDIA GPU 加速（Linux 与 Windows）**：直接在 `/speech` 里切换到 CUDA 12 或 CUDA 13 GPU 接收器，获得全精度转写（`fp32`/`fp16`）和重量级富表现力 TTS 模型。
 
@@ -91,16 +91,16 @@ pi install npm:@jangmanj/pi-speech
 
 Jing 的语音设置窗格把 TTS/STT 的来源、模型和音色保存到 `$XDG_CONFIG_HOME/zellij/pi-speech.json`（默认 `~/.config/zellij/pi-speech.json`），并以 Pi Speech 的 `<agent dir>/pi-speech/settings.json` 作为回退。如果 Zellij 文件存在且比 Pi Speech 自己的设置文件更新，Pi Speech 会在加载时导入它，并在保存时把选择镜像回去。Pi Speech 从不创建 Zellij 文件。
 
-| Jing 键            | Pi Speech 设置                                      |
-| ------------------ | --------------------------------------------------- |
-| `ttsSource`        | `speechSource`                                      |
-| `sttSource`        | `transcriptionSource`                               |
-| `model`            | `localSpeechModel`                                  |
-| `voice`            | `localSpeechVoice`                                  |
-| `sttModel`         | `localTranscriptionModel`                           |
-| `providerTtsModel` | `speechModel`                                       |
-| `providerVoice`    | `voice`                                             |
-| `providerSttModel` | `transcriptionModel`                                |
+| Jing 键            | Pi Speech 设置                            |
+| ------------------ | ----------------------------------------- |
+| `ttsSource`        | `speechSource`                            |
+| `sttSource`        | `transcriptionSource`                     |
+| `model`            | `localSpeechModel`                        |
+| `voice`            | `localSpeechVoice`                        |
+| `sttModel`         | `localTranscriptionModel`                 |
+| `providerTtsModel` | `speechModel`                             |
+| `providerVoice`    | `voice`                                   |
+| `providerSttModel` | `transcriptionModel`                      |
 | `url`              | 不导入；使用配对或 `PI_SPEECH_BRIDGE_URL` |
 
 Jing 插件的 `speech_url` 和 `speech_token_file` 覆盖项分别对应 `PI_SPEECH_BRIDGE_URL` 和 `PI_SPEECH_BRIDGE_TOKEN_FILE`。如果 xAI 拉取不到音色列表，会回退到 `eve`、`ara`、`leo`、`rex` 和 `sal`。
