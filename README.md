@@ -123,7 +123,7 @@ Speech and transcription each switch independently between **Local** and cloud p
 
 The extension runs inside Pi. For cloud speech it calls OpenRouter, xAI, OpenAI, Groq, Together, Mistral, DeepInfra or any OpenAI-compatible server. Local models run in a native Rust receiver, fetched from the GitHub release on first use, with no Python environment.
 
-**Summarized** mode by default asks the reply's own model for the summary in the same turn, with no extra model call and nothing extra left in your session; you can pick another Pi model instead. **Streaming** uses a separate Pi model and reads the reasoning as it streams. It paces the summary length to how fast the active model thinks, and crossfades when narration catches up. Code blocks, tables and file paths are left out of summaries.
+**Summarized** mode by default asks the reply's own model for the summary in the same turn, with no extra model call and nothing extra left in your session; you can pick another Pi model instead. **Streaming** uses a separate Pi model and reads the reasoning as it streams. The first summary goes out early; while one plays, the reasoning keeps gathering and the next covers all of it. **Length** sets how long each summary is. Code blocks, tables and file paths are left out of summaries.
 
 ### Sharing settings with Jing's Zellij sidebar
 

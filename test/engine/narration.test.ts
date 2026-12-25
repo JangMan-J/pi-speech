@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  FADE_MS,
   FIRST_HOLD_MS,
   HOLD_CHARS,
   MAX_HOLD_MS,
   MIN_HOLD_MS,
-  MIN_WORDS,
   Narrator,
   type NarratorDeps,
 } from "../../src/engine/read-aloud";
@@ -124,37 +122,38 @@ describe("narration pacing", () => {
     expect(quick.n.holdMs()).toBe(MIN_HOLD_MS);
   });
 
-  it("sizes each summary to the time before the next thought: short for a fast thinker, full for a slow one", async () => {
-    const fast = harness({ maxWords: 75 });
-    for (let i = 0; i < 8; i++) {
-      fast.n.thought(words(HOLD_CHARS)); // verbose: summarized at once
-      await fast.c.advance(1500);
+  it("asks for the Length setting's words however fast the model thinks", async () => {
+    const h = harness({ maxWords: 75 });
+    for (let i = 0; i < 4; i++) {
+      h.n.thought(words(HOLD_CHARS));
+      await h.c.advance(1500);
     }
-    expect(fast.asked.at(-1)?.words).toBeLessThanOrEqual(5 + MIN_WORDS);
-    const slow = harness({ maxWords: 75 });
-    for (let i = 0; i < 8; i++) {
-      slow.n.thought(words(HOLD_CHARS));
-      await slow.c.advance(40_000);
-    }
-    expect(slow.asked.at(-1)?.words).toBe(75);
+    expect(h.asked.map((a) => a.words)).toEqual(h.asked.map(() => 75));
   });
 
-  it("waits for the summary speaking to finish, unless it has fallen behind: then it crossfades", async () => {
+  it("starts at once, then gathers while a summary plays and says all of it next", async () => {
     const h = harness({ summaryMs: 500 });
     h.n.thought(words(HOLD_CHARS));
     await h.c.advance(600);
     expect(h.spoken).toEqual([expect.objectContaining({ fade: false, at: 500 })]);
-    // A thought while the first speaks, nothing newer behind it: it waits for the first to end.
-    h.n.thought(words(HOLD_CHARS));
+    // Three thoughts while it plays (until 3500): no request until it ends, then one for all of them.
+    for (let i = 0; i < 3; i++) {
+      h.n.thought(words(HOLD_CHARS));
+      await h.c.advance(500);
+    }
+    expect(h.asked).toHaveLength(1);
+    await h.c.advance(3000);
+    expect(h.asked).toHaveLength(2);
+    expect(h.asked[1].at).toBe(3500);
+    expect(h.asked[1].text).toBe([1, 2, 3].map(() => words(HOLD_CHARS)).join("\n\n"));
+    expect(h.spoken[1]).toMatchObject({ fade: false, at: 4000 });
+    // At run end nothing more will come: what is held is summarized at once, and spoken after what plays.
+    h.n.thought(words(50));
+    h.n.end();
+    await h.c.advance(0);
+    expect(h.asked).toHaveLength(3);
     await h.c.advance(5000);
-    expect(h.spoken[1]).toMatchObject({ fade: false, at: 3500 });
-    // Thoughts come faster than they are spoken: the next summary crossfades over the one speaking.
-    h.n.thought(words(HOLD_CHARS));
-    await h.c.advance(100);
-    h.n.thought(words(HOLD_CHARS));
-    await h.c.advance(1000);
-    expect(h.spoken.some((s) => s.fade)).toBe(true);
-    expect(FADE_MS).toBe(500);
+    expect(h.spoken[2]).toMatchObject({ fade: false, at: 7000 });
   });
 
   it("says what is held at once when the run ends, and a new run forgets it", async () => {

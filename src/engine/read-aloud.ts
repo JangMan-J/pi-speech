@@ -162,10 +162,8 @@ export function finalAssistantText(messages: readonly unknown[]): string {
   return "";
 }
 
-// ── Adaptive narration pacing ───────────────────────────────────────────────
+// ── Narration pacing ───────────────────────────────────────────────
 
-/** The shortest summary asked for. */
-export const MIN_WORDS = 6;
 /**
  * Text gathered that is summarized without waiting for more, and about the size of the pieces a block still
  * streaming is passed on in. The same at every Length, which only says how long a summary may be.
@@ -194,7 +192,7 @@ export interface NarratorDeps {
   speak(text: string, fade: boolean, signal?: AbortSignal): Promise<void>;
   /** Something is playing now. */
   speaking(): boolean;
-  /** The longest summary, in words (the Length setting). */
+  /** How long a summary is, in words (the Length setting). */
   maxWords(): number;
 }
 
@@ -211,8 +209,6 @@ export class Narrator {
   readonly gap = new Average();
   /** Characters per thought. */
   readonly size = new Average();
-  /** How long a summary takes, in ms. */
-  readonly latency = new Average();
 
   private pending: string[] = [];
   /** The block still streaming: what has not been passed on, and whether any of it arrived in pieces. */
@@ -303,14 +299,6 @@ export class Narrator {
     return Math.min(MAX_HOLD_MS, Math.max(MIN_HOLD_MS, HOLD_GAPS * this.gap.value));
   }
 
-  /** The words the next summary is asked for: what fits before the next thought, within the bounds. */
-  words(): number {
-    const max = Math.max(MIN_WORDS, this.d.maxWords());
-    if (this.gap.value === undefined) return max;
-    const ms = this.gap.value - (this.latency.value ?? 0);
-    return Math.min(max, Math.max(MIN_WORDS, Math.round((WORDS_PER_SECOND * ms) / 1000)));
-  }
-
   private hold(): void {
     this.cancelHold?.();
     this.cancelHold = this.d.after(this.holdMs(), () => {
@@ -325,17 +313,21 @@ export class Narrator {
     if (!this.busy && this.pending.length) void this.work(this.run);
   }
 
-  /** Summarize and speak what is held, and again while more comes, until nothing is held. */
+  /**
+   * Summarize and speak what is held, and again while more comes, until nothing is held. While a summary
+   * plays, reasoning keeps gathering, so the next one covers all of it; at run end nothing more comes.
+   */
   private async work(run: number): Promise<void> {
     this.busy = true;
+    const stopped = () => run !== this.run || this.signal?.aborted;
     try {
-      while (this.pending.length && run === this.run && !this.signal?.aborted) {
+      while (this.pending.length && !stopped()) {
+        while (this.d.speaking() && !this.ending && !stopped()) await this.sleep(QUIET_POLL_MS);
+        if (stopped()) return;
         const text = this.pending.join("\n\n");
         this.pending = [];
-        const started = this.d.now();
-        const summary = await this.d.summarize(text, this.words(), this.signal);
-        this.latency.add(this.d.now() - started);
-        if (run !== this.run || this.signal?.aborted) return;
+        const summary = await this.d.summarize(text, this.d.maxWords(), this.signal);
+        if (stopped()) return;
         if (summary) {
           while (this.d.speaking() && !this.pending.length && run === this.run) await this.sleep(QUIET_POLL_MS);
           if (run !== this.run) return;
