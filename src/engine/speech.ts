@@ -803,22 +803,6 @@ export class Speech {
     });
   }
 
-  /** Why the chosen voice is unlikely to speak `language` well; undefined when nothing says so. */
-  async languageNotice(language: string): Promise<string | undefined> {
-    const base = language.split("-")[0];
-    const target = this.localTarget();
-    if (target) {
-      const entry = (await this.local.list("speech").catch(() => [])).find((m) => m.id === target.model);
-      const spoken = entry?.languages ?? [];
-      if (spoken.length === 0 || spoken.some((l) => l === "mul" || l.split("-")[0] === base)) return undefined;
-      return `${target.model} does not speak ${language}; choose another speech model in /speech`;
-    }
-    const { speechModel, voice } = this.settings;
-    const vl = this.languageOf(speechModel, voice);
-    if (!vl.language || vl.language === base) return undefined;
-    return `the voice ${voice} is ${languageLabel(vl)}, not ${language}; choose another voice in /speech`;
-  }
-
   private async requireVoice(model: string, voice: string): Promise<void> {
     const voices = await this.voicesFor(model);
     if (!voices.includes(voice) && !(voice && this.anyVoice(model))) {

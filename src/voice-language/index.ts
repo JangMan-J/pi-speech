@@ -29,6 +29,13 @@ export function normalizeLanguageTag(tag: string): string | undefined {
   return p && (p.locale ?? p.language);
 }
 
+/** A tag's name in English: "Brazilian Portuguese"; Chinese by its script, as "zh-CN" alone does not say it. */
+export function languageName(tag: string): string {
+  const locale = new Intl.Locale(tag);
+  const named = locale.language === "zh" ? `zh-${locale.maximize().script}` : tag;
+  return new Intl.DisplayNames(["en"], { type: "language" }).of(named) ?? tag;
+}
+
 function found(tag: string, evidence: string): VoiceLanguage | undefined {
   const p = parseTag(tag);
   return p ? { status: "evidence", ...p, evidence } : undefined;

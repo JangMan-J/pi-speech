@@ -14,6 +14,7 @@
  * (`Narrator`) behind a constructor `ReadAloudHost` port.
  */
 
+import { languageName } from "../voice-language/index";
 import { errorMessage } from "./env";
 import { REPLACED } from "./player";
 import { ReadingFailed, readingFailedMessage } from "./reading";
@@ -350,7 +351,7 @@ function wordsClause(n: number): string {
 
 function spokenStyle(language: string | undefined): string {
   const spoken = language
-    ? `${new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language} (${language}), whatever language the text is in`
+    ? `${languageName(language)} (${language}), whatever language the text is in`
     : "the reply's language";
   return `written to be heard: plain sentences in ${spoken}, no markdown, code, lists or links.`;
 }
@@ -456,11 +457,9 @@ export class ReadAloud {
   private readonly narrator: Narrator;
   /** Streaming has warned this run that it has no model to summarize with. */
   private warned = false;
-  /** The last voice-language notice given, so it is not repeated with every summary. */
-  private noticed?: string;
 
   constructor(
-    private readonly speech: Pick<Speech, "say"> & Partial<Pick<Speech, "languageNotice">>,
+    private readonly speech: Pick<Speech, "say">,
     private readonly notify: Notify,
     private readonly options: () => ReadAloudOptions = () => DEFAULT_READ_ALOUD,
     /** Something plays now; and the clock and timers, replaceable for tests. */
@@ -587,7 +586,7 @@ export class ReadAloud {
     if (!text) return;
     if (opts.truncate) text = truncateToSeconds(text, opts.truncate).text;
     try {
-      const r = await this.speech.say(text, { signal, ...(await this.spokenLanguage()) });
+      const r = await this.speech.say(text, { signal, language: this.options().language });
       if (!r.stopped && !r.player && r.notPlayed !== REPLACED) {
         this.notify(`Read-aloud could not play the reply: ${r.notPlayed ?? "unknown reason"}`, "error");
       }
@@ -596,16 +595,6 @@ export class ReadAloud {
       if (err instanceof ReadingFailed) this.notify(readingFailedMessage("Read-aloud", "reply", err.reason), "error");
       else this.notify(`Read-aloud failed: ${errorMessage(err)}`, "error");
     }
-  }
-
-  /** The language to speak a summary in, warning when the chosen voice speaks another. */
-  private async spokenLanguage(): Promise<{ language?: string }> {
-    const { language } = this.options();
-    if (!language) return {};
-    const notice = await this.speech.languageNotice?.(language);
-    if (notice && notice !== this.noticed) this.notify(`Read-aloud: ${notice}`, "warning");
-    this.noticed = notice;
-    return { language };
   }
 
   /** Streaming: a reasoning block finished streaming; the narrator decides when its summary is made. */
@@ -641,8 +630,11 @@ export class ReadAloud {
   /** Streaming: speak one summary, crossfading over what plays when `fade`. */
   private async narrate(text: string, fade: boolean, signal?: AbortSignal): Promise<void> {
     try {
-      const language = await this.spokenLanguage();
-      const r = await this.speech.say(text, { signal, ...language, ...(fade ? { fadeMs: FADE_MS } : {}) });
+      const r = await this.speech.say(text, {
+        signal,
+        language: this.options().language,
+        ...(fade ? { fadeMs: FADE_MS } : {}),
+      });
       if (!r.stopped && !r.player && r.notPlayed !== REPLACED) {
         this.notify(`Streaming could not play: ${r.notPlayed ?? "unknown reason"}`, "error");
       }

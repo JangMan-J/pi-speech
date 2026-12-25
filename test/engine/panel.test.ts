@@ -267,7 +267,7 @@ describe("the panel view model: keys in the main view", () => {
     }
   });
 
-  it("Read aloud options is a submenu: Read, Summarized by, Length, Truncate at, Summary language, Instructions", async () => {
+  it("Read aloud options is a submenu: Read, Language, Summarized by, Length, Truncate at, TTS Hinting", async () => {
     const p = open();
     expect(p.row("Read aloud options")).toMatchObject({ value: "Off", opens: true });
     await p.press("enter");
@@ -276,29 +276,29 @@ describe("the panel view model: keys in the main view", () => {
     expect(v.crumb).toBe("Read aloud options");
     expect(v.rows.map((r) => [r.label, r.value, !!r.opens])).toEqual([
       ["Read", "Off", false],
+      ["Language", "auto", true],
       ["Summarized by", "Same model", true],
       ["Length", "Minimum ~15 s", false],
       ["Truncate at", "Off", false],
-      ["Summary language", "auto", true],
-      ["Instructions", "none", true],
+      ["TTS Hinting", "none", true],
     ]);
     expect(v.status).toEqual({ tone: "info", text: "Off." });
     expect(p.hint()).toBe("← → Selects · Esc Main");
-    // Summary language and Instructions: typed in place and saved; entering nothing clears.
-    await p.press("down", "down", "down", "down");
-    await p.press("enter");
-    await p.type("pt-br");
-    await p.press("enter");
-    expect(p.row("Summary language")?.value).toBe("pt-BR");
+    // Language and TTS Hinting: typed in place and saved; entering nothing clears.
     await p.press("down");
+    await p.press("enter");
+    await p.type("zh-cn");
+    await p.press("enter");
+    expect(p.row("Language")?.value).toBe("zh-CN (Simplified Chinese)");
+    await p.press("down", "down", "down", "down");
     await p.press("enter");
     await p.type("Be brief.");
     await p.press("enter");
-    expect(p.row("Instructions")?.value).toBe("Be brief.");
+    expect(p.row("TTS Hinting")?.value).toBe("Be brief.");
     await p.press("enter");
     for (let i = 0; i < "Be brief.".length; i++) await p.press("backspace");
     await p.press("enter");
-    expect(p.row("Instructions")?.value).toBe("none");
+    expect(p.row("TTS Hinting")?.value).toBe("none");
     expect(p.engine.speech.settings.readAloud).not.toHaveProperty("instructions");
     await p.press("escape");
     expect(p.panel.view().menu).toBe("main");
@@ -361,7 +361,7 @@ describe("the panel view model: keys in the main view", () => {
     expect(p.engine.readAloud.mode).toBe("summary");
     await p.type(" ");
     expect(p.engine.readAloud.mode).toBe("streaming");
-    await p.press("down"); // Summarized by: Space opens its picker
+    await p.press("down", "down"); // Summarized by: Space opens its picker
     await p.type(" ");
     expect(p.panel.view().picker?.title).toBe("Summarized by");
     await p.press("escape", "down"); // Length
@@ -378,7 +378,7 @@ describe("the panel view model: keys in the main view", () => {
 
   it("Length and Truncate at cycle in place, are saved, and their lines say what they promise", async () => {
     const p = open();
-    await p.press("enter", "down", "down");
+    await p.press("enter", "down", "down", "down");
     expect(p.panel.view().status?.text).toBe("~15 s target.");
     expect(p.hint()).toBe("← → Selects · Esc Main");
     await p.press("right");
@@ -401,7 +401,7 @@ describe("the panel view model: keys in the main view", () => {
   it("Summarized by opens a picker of Same model and the user's Pi models", async () => {
     const p = open();
     p.engine.readAloud.attachHost({ models: () => ["anthropic/claude-haiku", "openai/gpt-mini"] });
-    await p.press("enter", "down");
+    await p.press("enter", "down", "down");
     expect(p.panel.view().status?.text).toBe("Summarization only: same model, same reply. No additional request.");
     expect(p.hint()).toBe("Enter choose summarization model · Esc Main");
     await p.press("right");
@@ -428,8 +428,8 @@ describe("the panel view model: keys in the main view", () => {
       "Summarization only: one additional request to anthropic/claude-haiku per reply.",
     );
     expect(p.engine.speech.settings.readAloud.summarizer).toBe("anthropic/claude-haiku");
-    await p.press("up", "left"); // Streaming
-    await p.press("down");
+    await p.press("up", "up", "left"); // Streaming
+    await p.press("down", "down");
     expect(p.panel.view().status?.text).toBe(
       "Summarization only: additional requests to anthropic/claude-haiku made per step batch.",
     );
@@ -438,8 +438,8 @@ describe("the panel view model: keys in the main view", () => {
       "Summarization only: additional requests to anthropic/claude-haiku made per step batch (your speech model speaks it).",
     );
     await p.press("escape");
-    await p.press("up", "left"); // Summarized
-    await p.press("down");
+    await p.press("up", "up", "left"); // Summarized
+    await p.press("down", "down");
     await p.press("enter", "enter");
     expect(p.row("Summarized by")?.value).toBe("Same model");
     expect(p.engine.speech.settings.readAloud.summarizer).toBeUndefined();
@@ -2145,15 +2145,15 @@ describe("the panel view model: history, files, and the dictation language", () 
     await p.press({ text: " " });
     expect(p.panel.view().rows[0].value).toBe("Summarized");
     expect(p.panel.view().rows.map((r) => Boolean(r.muted))).toEqual([false, false, false, false, false, false]);
-    await p.press("down"); // Summarized by: Space opens picker
+    await p.press("down", "down"); // Summarized by: Space opens picker
     await p.press({ text: " " });
     expect(p.panel.view().picker?.title).toBe("Summarized by");
     await p.press("escape", "down"); // Length
     await p.press({ text: " " });
-    expect(p.panel.view().rows[2].value).toBe("Abridged ~30 s");
+    expect(p.panel.view().rows[3].value).toBe("Abridged ~30 s");
     await p.press("down"); // Truncate at
     await p.press({ text: " " });
-    expect(p.panel.view().rows[3].value).toBe("15 s");
+    expect(p.panel.view().rows[4].value).toBe("15 s");
     await p.press("escape");
 
     // Dictation options (Transcription source is Local from above): Space enters submenu, cycles Output and Submit word

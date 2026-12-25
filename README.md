@@ -44,9 +44,9 @@ Instead of staring at a terminal while an agent spends a minute thinking and cal
 - **Streaming (mid-turn)**: Uses a separate Pi model to summarize and speak the active model's thoughts in real time mid-turn, pacing summary length to how fast the model thinks and crossfading cleanly when narration catches up.
 - **Summarized (end-of-turn)**: Reads a concise spoken wrap-up once the reply finishes, skipping raw code blocks, markdown tables, and file paths. By default it runs in the same turn with no extra model calls and nothing extra left in your session, or you can pick another Pi model.
 
-Tell the summarizer how you want to be spoken to with **Instructions** under **Read aloud** in `/speech`, or `/speech --set summary-instructions When a harmless script mistake happens, just say "oops".` (`off` clears it). It applies to both modes and changes only what is spoken, not the reply.
+Tell the summarizer how you want to be spoken to with **TTS Hinting** under **Read aloud** in `/speech`, or `/speech --set summary-instructions When a harmless script mistake happens, just say "oops".` (`off` clears it). It applies to both modes and changes only what is spoken, not the reply.
 
-**Summary language** (or `/speech --set summary-language de`, `auto` to clear) has summaries written and spoken in that language. xAI voices and the local Supertonic model are also told the language; other voices read the text with their own, and you are warned when a voice is known to speak another language.
+**Language** there (or `/speech --set summary-language de`, `auto` to clear) has summaries written and spoken in that language. Pick a speech model and voice that speak it. xAI and the local Supertonic model are also told the language.
 
 Combined with push-to-talk and `"send it"`, you can prompt Pi, step away from the keyboard, and follow the whole turn by ear.
 

@@ -9,6 +9,7 @@
  */
 
 import { hostname } from "node:os";
+import { languageName } from "../voice-language/index";
 import {
   COMMANDS_EDITOR_HEADER,
   formatEditorPrefill,
@@ -388,10 +389,10 @@ const BRIDGE_IDS: RowId[] = [
 ];
 const READ_ALOUD_IDS: RowId[] = [
   "readMode",
+  "summaryLanguage",
   "summarizer",
   "summaryLength",
   "truncate",
-  "summaryLanguage",
   "summaryInstructions",
 ];
 const DICTATION_IDS: RowId[] = [
@@ -421,6 +422,7 @@ const URL_FROM = "Address: Pairing setting, else PI_SPEECH_BRIDGE_URL, else ssh 
 const ADDRESS_HINT = "host:port · empty: ssh forward";
 const CODE_HINT = "6-digit pairing code";
 const LANGUAGE_HINT = "BCP-47 tag (ja, pt-BR) or auto";
+const languageWord = (tag: string | undefined) => (tag ? `${tag} (${languageName(tag)})` : "auto");
 const INSTRUCTIONS_HINT = "what the spoken summary should do · empty: none";
 const SUBMIT_WORD_HINT = "trailing trigger phrase · empty: Off";
 
@@ -1245,10 +1247,10 @@ export class Panel {
         },
       },
       summaryLanguage: {
-        label: "Summary language",
+        label: "Language",
         opens: true,
         render: () => ({
-          value: s().readAloud.language ?? "auto",
+          value: languageWord(s().readAloud.language),
           ...(this.engine.readAloud.mode === "off" ? { muted: true } : {}),
         }),
         hints: () => [{ key: "Enter", action: "edit" }],
@@ -1263,14 +1265,14 @@ export class Panel {
         },
       },
       summaryInstructions: {
-        label: "Instructions",
+        label: "TTS Hinting",
         opens: true,
         render: () => ({
           value: s().readAloud.instructions ?? "none",
           ...(this.engine.readAloud.mode === "off" ? { muted: true } : {}),
         }),
         hints: () => [{ key: "Enter", action: "edit" }],
-        info: () => "Added to the summary prompt. Changes the spoken summary only.",
+        info: () => "Your notes, sent to the summarizer with every request.",
         activate: () => {
           this.mode = {
             kind: "input",
@@ -1386,10 +1388,10 @@ export class Panel {
           view.input = input("Submit word", SUBMIT_WORD_HINT, "dictationSubmitWord");
           break;
         case "summaryLanguage":
-          view.input = input("Summary language", LANGUAGE_HINT, "summaryLanguage");
+          view.input = input("Language", LANGUAGE_HINT, "summaryLanguage");
           break;
         case "instructions":
-          view.input = input("Instructions", INSTRUCTIONS_HINT, "summaryInstructions");
+          view.input = input("TTS Hinting", INSTRUCTIONS_HINT, "summaryInstructions");
           break;
         case "pairAddress":
           view.input = input("Address", ADDRESS_HINT, this.engine.routes.ssh ? "pairing" : "device");

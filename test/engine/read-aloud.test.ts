@@ -111,7 +111,7 @@ describe("read-aloud summaries", () => {
     expect(h.r.guideline()).toBe(guidelineFor("minimum"));
   });
 
-  it("asks for a summary in the chosen language, speaks it as that, and says once if the voice cannot", async () => {
+  it("asks for a summary in the chosen language, speaks it as that", async () => {
     for (const prompt of [
       guidelineFor("minimum", { language: "pt-BR" }),
       summaryPrompt("minimum", "A reply.", { language: "pt-BR" }),
@@ -121,23 +121,20 @@ describe("read-aloud summaries", () => {
       expect(prompt).not.toContain("the reply's language");
     }
     const said: unknown[] = [];
-    const notes: string[] = [];
     const r = new ReadAloud(
       {
         say: async (_text: string, opts) => {
           said.push(opts?.language);
           return { files: [], model: "m", voice: "v", player: "mpv" };
         },
-        languageNotice: async () => "wrong voice",
       },
-      (message) => notes.push(message),
+      () => {},
       () => ({ ...DEFAULT_READ_ALOUD, language: "de" }),
     );
     r.mode = "summary";
     await r.onRunEnd(reply(SUMMARY));
     await r.onRunEnd(reply(SUMMARY));
     expect(said).toEqual(["de", "de"]);
-    expect(notes).toEqual(["Read-aloud: wrong voice"]);
   });
 
   it("onRunStart replaces an earlier guideline and leaves the others", () => {

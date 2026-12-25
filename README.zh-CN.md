@@ -44,9 +44,9 @@ pi install npm:@jangmanj/pi-speech
 - **流式（回合中）**：用一个独立的 Pi 模型，在回合中实时总结并朗读当前模型的思考；摘要长度跟随模型思考速度调节，旁白追上进度时干净地交叉淡化。
 - **摘要（回合结束）**：回复结束后朗读一段简短的语音总结，跳过原始代码块、Markdown 表格和文件路径。默认在同一回合内完成，不额外调用模型，也不在会话里留下多余内容；也可以另选一个 Pi 模型。
 
-在 `/speech` 的 **Read aloud** 中填写 **Instructions**，或运行 `/speech --set summary-instructions 无关紧要的脚本小错只说一声“哎呀”`，即可告诉摘要模型你希望它怎么说（`off` 清除）。两种模式都适用，只影响朗读内容，不影响回复本身。
+在 `/speech` 的 **Read aloud** 中填写 **TTS Hinting**，或运行 `/speech --set summary-instructions 无关紧要的脚本小错只说一声“哎呀”`，即可告诉摘要模型你希望它怎么说（`off` 清除）。两种模式都适用，只影响朗读内容，不影响回复本身。
 
-**Summary language**（或 `/speech --set summary-language de`，`auto` 清除）让摘要用指定语言撰写和朗读。xAI 语音和本地 Supertonic 模型还会收到语言提示；其他语音按自身方式朗读文本，若已知语音使用的是另一种语言，会给出提醒。
+其中的 **Language**（或 `/speech --set summary-language de`，`auto` 清除）让摘要用指定语言撰写和朗读。请选择支持该语言的语音模型和语音。xAI 和本地 Supertonic 还会收到语言提示。
 
 配合按住说话和 "send it"，你可以给 Pi 下达提示词后离开键盘，用耳朵跟进整个回合。
 
