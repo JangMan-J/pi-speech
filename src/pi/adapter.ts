@@ -565,12 +565,13 @@ export function registerPi(
     engine.readAloud.onRunStart(event.systemPromptOptions.promptGuidelines);
   });
 
-  // Streaming: each reasoning block is summarized and read as it finishes streaming.
+  // Streaming: reasoning is summarized and read while it streams.
   pi.on("message_update", (event, ctx) => {
     const e = event.assistantMessageEvent;
-    if (e.type !== "thinking_end") return;
+    if (e.type !== "thinking_delta" && e.type !== "thinking_end") return;
     attach(ctx);
-    engine.readAloud.onThinkingBlock(e.content, ctx.signal);
+    if (e.type === "thinking_delta") engine.readAloud.onThinkingDelta(e.delta, ctx.signal);
+    else engine.readAloud.onThinkingBlock(e.content, ctx.signal);
   });
 
   // The marked summary is taken out of the finished message, so it is neither shown nor kept in the session.

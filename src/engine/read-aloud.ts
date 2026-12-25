@@ -166,7 +166,10 @@ export function finalAssistantText(messages: readonly unknown[]): string {
 
 /** The shortest summary asked for. */
 export const MIN_WORDS = 6;
-/** Text gathered that is summarized without waiting for more. */
+/**
+ * Text gathered that is summarized without waiting for more. Also the size of the pieces a block still
+ * streaming is passed on in, at the shortest Length; a longer Length takes proportionally longer pieces.
+ */
 export const HOLD_CHARS = 400;
 /** How long a lone thought is held for the next, as a multiple of the usual gap, within these bounds. */
 export const HOLD_GAPS = 1.5;
@@ -212,6 +215,9 @@ export class Narrator {
   readonly latency = new Average();
 
   private pending: string[] = [];
+  /** The block still streaming: what has not been passed on, and whether any of it arrived in pieces. */
+  private partial = "";
+  private streamed = false;
   private lastAt?: number;
   private cancelHold?: () => void;
   /** A summary is being made or spoken. */
@@ -230,12 +236,45 @@ export class Narrator {
     this.cancelHold?.();
     this.cancelHold = undefined;
     this.pending = [];
+    this.partial = "";
+    this.streamed = false;
     this.lastAt = undefined;
     this.ending = false;
     this.busy = false;
   }
 
-  /** A reasoning block has finished. */
+  /** The size of the pieces a streaming block is passed on in, for the current Length. */
+  pieceChars(): number {
+    return Math.round((HOLD_CHARS * this.d.maxWords()) / wordsFor(LENGTH_SECONDS.minimum));
+  }
+
+  /**
+   * A piece of the block still streaming. Enough of it is passed on at once, cut after a sentence or line;
+   * text with neither is cut at twice that.
+   */
+  delta(text: string, signal?: AbortSignal): void {
+    this.streamed = true;
+    this.partial += text;
+    const enough = this.pieceChars();
+    while (this.partial.length > enough) {
+      const found = /[.!?](?=\s)|[。！？\n]/.exec(this.partial.slice(enough));
+      if (!found && this.partial.length < 2 * enough) return;
+      const cut = found ? enough + found.index + 1 : this.partial.lastIndexOf(" ") + 1 || this.partial.length;
+      const chunk = this.partial.slice(0, cut);
+      this.partial = this.partial.slice(cut);
+      this.thought(chunk, signal);
+    }
+  }
+
+  /** The block finished: pass on what `delta` has not, or all of it when none arrived in pieces. */
+  blockEnd(content: string, signal?: AbortSignal): void {
+    const rest = this.streamed ? this.partial : content;
+    this.partial = "";
+    this.streamed = false;
+    this.thought(rest, signal);
+  }
+
+  /** A stretch of reasoning to summarize. */
   thought(text: string, signal?: AbortSignal): void {
     const t = text.trim();
     if (!t) return;
@@ -251,6 +290,9 @@ export class Narrator {
 
   /** The run ended: whatever is held is summarized now. */
   end(): void {
+    // A run stopped mid-block has no block end.
+    this.thought(this.partial, this.signal);
+    this.partial = "";
     this.ending = true;
     this.flush();
   }
@@ -597,10 +639,16 @@ export class ReadAloud {
     }
   }
 
-  /** Streaming: a reasoning block finished streaming; the narrator decides when its summary is made. */
+  /** Streaming: reasoning as it arrives; the narrator decides when a summary of it is made. */
+  onThinkingDelta(delta: string, signal?: AbortSignal): void {
+    if (this.mode !== "streaming") return;
+    this.narrator.delta(delta, signal);
+  }
+
+  /** Streaming: a reasoning block finished streaming. */
   onThinkingBlock(block: string, signal?: AbortSignal): void {
     if (this.mode !== "streaming") return;
-    this.narrator.thought(block, signal);
+    this.narrator.blockEnd(block, signal);
   }
 
   /** Streaming: the spoken summary of reasoning gathered, about `words` long; undefined when none. */

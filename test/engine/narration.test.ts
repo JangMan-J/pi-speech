@@ -88,6 +88,30 @@ describe("narration pacing", () => {
     expect(h.asked).toHaveLength(1);
   });
 
+  it("summarizes a block while it streams, a sentence at a time, gathering more for a longer Length", async () => {
+    const sentence = `${words(98)}. `; // 100 characters
+    for (const [maxWords, sentences] of [
+      [38, 5],
+      [75, 8],
+      [150, 16],
+    ]) {
+      const h = harness({ maxWords });
+      for (let i = 0; i < sentences - 1; i++) h.n.delta(sentence);
+      await h.c.advance(0);
+      expect(h.asked).toHaveLength(0);
+      h.n.delta(sentence);
+      await h.c.advance(0);
+      expect(h.asked).toHaveLength(1);
+      expect(h.asked[0].text.endsWith(".")).toBe(true);
+      // The block's end passes on only what has not been said yet.
+      h.n.blockEnd(sentence.repeat(sentences));
+      h.n.end();
+      await h.c.advance(10_000);
+      const said = h.asked.map((a) => a.text).join(" ");
+      expect(said.split(".").length - 1).toBe(sentences);
+    }
+  });
+
   it("waits longer for a sparse thinker and less for a quick one, within bounds", async () => {
     const h = harness();
     expect(h.n.holdMs()).toBe(FIRST_HOLD_MS);
