@@ -88,15 +88,11 @@ describe("narration pacing", () => {
     expect(h.asked).toHaveLength(1);
   });
 
-  it("summarizes a block while it streams, a sentence at a time, gathering more for a longer Length", async () => {
+  it("summarizes a block while it streams, a sentence at a time, the same at every Length", async () => {
     const sentence = `${words(98)}. `; // 100 characters
-    for (const [maxWords, sentences] of [
-      [38, 5],
-      [75, 8],
-      [150, 16],
-    ]) {
+    for (const maxWords of [38, 150]) {
       const h = harness({ maxWords });
-      for (let i = 0; i < sentences - 1; i++) h.n.delta(sentence);
+      for (let i = 0; i < 4; i++) h.n.delta(sentence);
       await h.c.advance(0);
       expect(h.asked).toHaveLength(0);
       h.n.delta(sentence);
@@ -104,11 +100,11 @@ describe("narration pacing", () => {
       expect(h.asked).toHaveLength(1);
       expect(h.asked[0].text.endsWith(".")).toBe(true);
       // The block's end passes on only what has not been said yet.
-      h.n.blockEnd(sentence.repeat(sentences));
+      h.n.blockEnd(sentence.repeat(5));
       h.n.end();
       await h.c.advance(10_000);
       const said = h.asked.map((a) => a.text).join(" ");
-      expect(said.split(".").length - 1).toBe(sentences);
+      expect(said.split(".").length - 1).toBe(5);
     }
   });
 

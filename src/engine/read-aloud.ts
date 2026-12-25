@@ -167,8 +167,8 @@ export function finalAssistantText(messages: readonly unknown[]): string {
 /** The shortest summary asked for. */
 export const MIN_WORDS = 6;
 /**
- * Text gathered that is summarized without waiting for more. Also the size of the pieces a block still
- * streaming is passed on in, at the shortest Length; a longer Length takes proportionally longer pieces.
+ * Text gathered that is summarized without waiting for more, and about the size of the pieces a block still
+ * streaming is passed on in. The same at every Length, which only says how long a summary may be.
  */
 export const HOLD_CHARS = 400;
 /** How long a lone thought is held for the next, as a multiple of the usual gap, within these bounds. */
@@ -243,11 +243,6 @@ export class Narrator {
     this.busy = false;
   }
 
-  /** The size of the pieces a streaming block is passed on in, for the current Length. */
-  pieceChars(): number {
-    return Math.round((HOLD_CHARS * this.d.maxWords()) / wordsFor(LENGTH_SECONDS.minimum));
-  }
-
   /**
    * A piece of the block still streaming. Enough of it is passed on at once, cut after a sentence or line;
    * text with neither is cut at twice that.
@@ -255,7 +250,7 @@ export class Narrator {
   delta(text: string, signal?: AbortSignal): void {
     this.streamed = true;
     this.partial += text;
-    const enough = this.pieceChars();
+    const enough = HOLD_CHARS;
     while (this.partial.length > enough) {
       const found = /[.!?](?=\s)|[。！？\n]/.exec(this.partial.slice(enough));
       if (!found && this.partial.length < 2 * enough) return;
