@@ -1,6 +1,7 @@
 /** Test fixtures: an engine with a fixed catalog, a recording fake output, and a fake OpenRouter fetch. */
 
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, vi } from "vitest";
@@ -13,9 +14,10 @@ import type { AudioStream, StreamFormat } from "../../src/engine/provider";
 import type { SurfaceUi } from "../../src/engine/surface";
 
 const TEMP_DIRS = new Set<string>();
-afterEach(() => {
-  // A download still writing into a directory makes rmdir fail with ENOTEMPTY, so it is retried.
-  for (const dir of TEMP_DIRS) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+afterEach(async () => {
+  // A download still writing into a directory makes its removal fail with ENOTEMPTY, so it is retried. Not
+  // rmSync: Node 22's ignores maxRetries for that error.
+  for (const dir of TEMP_DIRS) await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   TEMP_DIRS.clear();
 });
 
