@@ -14,7 +14,8 @@ import type { SurfaceUi } from "../../src/engine/surface";
 
 const TEMP_DIRS = new Set<string>();
 afterEach(() => {
-  for (const dir of TEMP_DIRS) rmSync(dir, { recursive: true, force: true });
+  // A download still writing into a directory makes rmdir fail with ENOTEMPTY, so it is retried.
+  for (const dir of TEMP_DIRS) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   TEMP_DIRS.clear();
 });
 

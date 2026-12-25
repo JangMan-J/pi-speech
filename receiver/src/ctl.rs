@@ -491,7 +491,12 @@ fn save_recording_id(id: &str) {
     if let Some(dir) = path.parent() {
         let _ = private::dir().recursive(true).create(dir);
     }
-    if let Ok(mut f) = private::file().write(true).create(true).truncate(true).open(&path) {
+    if let Ok(mut f) = private::file()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&path)
+    {
         let _ = f.write_all(id.as_bytes());
     }
 }
@@ -519,8 +524,7 @@ fn default_model_of_kind(
     if !(200..300).contains(&status) {
         return Err(format!("HTTP {status}: {body}"));
     }
-    let v: Value =
-        serde_json::from_str(&body).map_err(|e| format!("invalid models JSON: {e}"))?;
+    let v: Value = serde_json::from_str(&body).map_err(|e| format!("invalid models JSON: {e}"))?;
     v.get("models")
         .and_then(|m| m.as_array())
         .into_iter()
@@ -563,23 +567,18 @@ fn fetch_status(agent: &ureq::Agent, base: &str, tok: &str) -> Result<(u16, Stri
     } else {
         serde_json::json!({})
     };
-    let playing = levels
-        .get("playing")
-        .and_then(|x| x.as_array())
-        .is_some();
-    let recording = levels
-        .get("recording")
-        .and_then(|x| x.as_array())
-        .is_some();
-    let version = health
-        .get("version")
-        .and_then(|x| x.as_str())
-        .unwrap_or("");
+    let playing = levels.get("playing").and_then(|x| x.as_array()).is_some();
+    let recording = levels.get("recording").and_then(|x| x.as_array()).is_some();
+    let version = health.get("version").and_then(|x| x.as_str()).unwrap_or("");
     let edition = health
         .get("edition")
         .and_then(|x| x.as_str())
         .unwrap_or("cpu");
-    let rec_json = if recording { "{\"id\":\"active\"}" } else { "null" };
+    let rec_json = if recording {
+        "{\"id\":\"active\"}"
+    } else {
+        "null"
+    };
     let synthesized = format!(
         "{{\"protocol\":1,\"name\":\"pi-speech-receiver\",\"version\":{},\"edition\":{},\"playing\":{playing},\"playingCount\":{},\"recording\":{rec_json},\"levels\":{}}}",
         json_str(version),
@@ -595,8 +594,7 @@ fn active_recording_id(agent: &ureq::Agent, base: &str, token: &str) -> Result<S
     if !(200..300).contains(&status) {
         return Err(format!("HTTP {status}: {body}"));
     }
-    let v: Value =
-        serde_json::from_str(&body).map_err(|e| format!("invalid status JSON: {e}"))?;
+    let v: Value = serde_json::from_str(&body).map_err(|e| format!("invalid status JSON: {e}"))?;
     if let Some(id) = v
         .get("recording")
         .and_then(|r| r.get("id"))
@@ -605,8 +603,9 @@ fn active_recording_id(agent: &ureq::Agent, base: &str, token: &str) -> Result<S
     {
         return Ok(id.to_string());
     }
-    read_saved_recording_id()
-        .ok_or_else(|| "no saved recording id (older receiver does not expose active recording id)".to_string())
+    read_saved_recording_id().ok_or_else(|| {
+        "no saved recording id (older receiver does not expose active recording id)".to_string()
+    })
 }
 
 fn run_with_token(
@@ -647,7 +646,10 @@ fn run_with_token(
             if !(200..300).contains(&status) {
                 return Ok((status, String::from_utf8_lossy(&wav).into_owned()));
             }
-            Ok((status, format!("{{\"stopped\":true,\"bytes\":{}}}", wav.len())))
+            Ok((
+                status,
+                format!("{{\"stopped\":true,\"bytes\":{}}}", wav.len()),
+            ))
         }
         Command::RecordCancel(id) => {
             let id = match id {
@@ -789,7 +791,10 @@ mod tests {
     #[test]
     fn parses_ctl_subcommands() {
         let s = |xs: &[&str]| xs.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
-        assert_eq!(parse_args(&s(&["status"])).unwrap().command, Command::Status);
+        assert_eq!(
+            parse_args(&s(&["status"])).unwrap().command,
+            Command::Status
+        );
         assert_eq!(parse_args(&s(&["stop"])).unwrap().command, Command::Stop);
         assert_eq!(
             parse_args(&s(&["record", "start"])).unwrap().command,
@@ -800,7 +805,9 @@ mod tests {
             Command::RecordStop(None)
         );
         assert_eq!(
-            parse_args(&s(&["record", "stop", "rec-1"])).unwrap().command,
+            parse_args(&s(&["record", "stop", "rec-1"]))
+                .unwrap()
+                .command,
             Command::RecordStop(Some("rec-1".into()))
         );
         assert_eq!(
@@ -810,9 +817,11 @@ mod tests {
             Command::RecordCancel(Some("rec-2".into()))
         );
         assert_eq!(
-            parse_args(&s(&["speak", "--voice", "af_heart", "--speed", "1.2", "--text", "hi"]))
-                .unwrap()
-                .command,
+            parse_args(&s(&[
+                "speak", "--voice", "af_heart", "--speed", "1.2", "--text", "hi"
+            ]))
+            .unwrap()
+            .command,
             Command::Speak {
                 model: None,
                 voice: Some("af_heart".into()),
@@ -902,7 +911,10 @@ mod tests {
         assert_eq!(pi.local_speech_model.as_deref(), Some("kokoro"));
         assert_eq!(pi.local_speech_voice.as_deref(), Some("af_heart"));
         assert_eq!(address_url("100.64.0.2"), "http://100.64.0.2:47613");
-        assert_eq!(address_url("http://100.64.0.2:9000/"), "http://100.64.0.2:9000");
+        assert_eq!(
+            address_url("http://100.64.0.2:9000/"),
+            "http://100.64.0.2:9000"
+        );
 
         let zellij_p = dir.join("pi-speech.json");
         fs::write(&zellij_p, r#"{"url":"10.0.0.5:48000","model":"piper"}"#).unwrap();
