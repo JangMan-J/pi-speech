@@ -284,9 +284,19 @@ describe("the panel view model: keys in the main view", () => {
     ]);
     expect(v.status).toEqual({ tone: "info", text: "Off." });
     expect(p.hint()).toBe("← → Selects · Esc Main");
-    // Language and TTS Hinting: typed in place and saved; entering nothing clears.
+    // Language is picked from a list that matches a language's English name or its tag.
     await p.press("down");
     await p.press("enter");
+    const offered = () => p.panel.view().picker?.items.map((i) => i.id);
+    await p.type("portuguese");
+    expect(offered()).toEqual(["pt", "pt-BR", "pt-PT"]);
+    await p.press("escape", "enter");
+    await p.type("pt-br");
+    expect(offered()).toEqual(["pt-BR"]);
+    await p.press("escape", "enter");
+    await p.type("sv-FI"); // not listed: offered as typed
+    expect(offered()).toEqual(["sv-FI"]);
+    await p.press("escape", "enter");
     await p.type("zh-cn");
     await p.press("enter");
     expect(p.row("Language")?.value).toBe("zh-CN (Simplified Chinese)");
@@ -1992,17 +2002,13 @@ describe("the panel view model: history, files, and the dictation language", () 
     expect(p.selectedLabel()).toBe("Language");
     expect(p.hint()).toBe("Enter set · Esc Main");
     await p.press("enter");
-    expect(p.panel.view().input).toMatchObject({ label: "Spoken language", under: "language" });
+    expect(p.panel.view().picker?.title).toBe("Language");
     await p.type("not a tag!");
-    await p.press("enter");
-    expect(p.panel.view().status).toMatchObject({
-      tone: "error",
-      text: expect.stringMatching(/^✗ Invalid language tag/),
-    });
+    expect(p.panel.view().picker?.items).toEqual([]);
     await p.press("escape", "enter");
     await p.type("ja");
     await p.press("enter");
-    expect(p.panel.view().input).toBeUndefined();
+    expect(p.panel.view().picker).toBeUndefined();
     expect(p.row("Language")?.value).toBe("ja");
     expect(settingsOf(p.work).dictationLanguage).toBe("ja");
     await p.press("escape");

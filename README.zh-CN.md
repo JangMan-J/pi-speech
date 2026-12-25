@@ -1,56 +1,88 @@
-<p align="center">
-  <img src="assets/banner.png" alt="pi-speech —— 按住说话 · 边想边听 · SSH 语音" />
-</p>
-
-<p align="center">
-  <strong>那么……准备好开口了吗？</strong>
-</p>
-
 <div align="center">
+
+<img src="assets/banner.png" alt="pi-speech —— 按住说话、语音旁白与 SSH 语音" width="100%">
+
+**在本机或通过 SSH 用语音和 Pi 对话，并听它回答。**
 
 [English](README.md) · **简体中文**
 
+[功能](#功能) · [快速上手](#快速上手) · [用法](#用法) · [本地模型](#本地模型) · [工作原理](#工作原理)
+
 </div>
+
+`pi-speech` 是一个 [Pi](https://github.com/earendil-works/pi) 扩展，用于听写提示词、朗读回复和转写音频文件。语音合成与语音转写可以分别选用本地模型或你指定的云服务商。
+
+使用本地模型时，音频只在你自己的机器之间处理；使用云服务商时，你提交的内容会发送给对方。需要 Node 22.19 或更高版本。按住说话要求终端能上报按键释放事件（Kitty 键盘协议）；其他终端请用 **Alt+Z** 开关听写。
+
+## 功能
+
+- **听写。** 轻按 **Alt+Z**，或按住“按住说话”键。本地模型支持边说边上屏；句末说 `send it` 或 `submit` 即可发送提示词。
+- **朗读回复。** **摘要（Summarized）**模式在回复结束后朗读简短总结；**流式（Streaming）**模式在回合进行中实时讲述模型的推理过程。
+- **指定语言和风格。** 在列表中选择摘要语言，输入 `portuguese` 或 `pt-BR` 都能匹配；还可以用 **TTS Hinting** 向摘要模型提出你自己的要求。
+- **SSH 语音。** Pi 运行在服务器上，笔记本上的 `pi-speech-receiver` 负责麦克风和扬声器。
+- **智能体工具。** 智能体可以使用 `speech_synthesize` 和 `speech_transcribe`，你可以直接让它朗读文本或转写音频文件。
+
+## 快速上手
 
 ```bash
 pi install npm:@jangmanj/pi-speech
 ```
 
+重启 Pi，按 **Alt+S** 打开面板并选择语音模型。云服务商需要相应的 API 密钥；本地模型在面板里下载，无需密钥。然后输入：
+
+```text
+/speech Hello from Pi.
+```
+
+你应该会听到所选音色读出这句话。
+
 <p align="center">
-  <img width="720" alt="pi-speech 演示图" src="https://github.com/user-attachments/assets/8ce44098-9fac-4782-a154-4b647b4927d9" />
+  <img width="720" alt="pi-speech 演示图" src="https://github.com/user-attachments/assets/8ce44098-9fac-4782-a154-4b647b4927d9">
 </p>
 
-用按住说话（push-to-talk）和本地模型解放双手与 Pi 对话，SSH 远端也可以；回合还在进行时，就能实时听到模型推理的语音旁白。按 **Alt+S**（`/speech`）打开面板，轻按 **Alt+Z** 切换听写，或绑定一个**按住说话**键（`Alt+Space`、`F1`–`F12`、`Alt+K` 等）。
+## 用法
 
-## 听写与按住说话
+| 按键或命令                                     | 作用                                                |
+| ---------------------------------------------- | --------------------------------------------------- |
+| `Alt+S`、`/speech`                             | 打开设置面板                                        |
+| `Alt+Z`、`/speech --dictate [language]`        | 开始听写，或停止并插入转写文本                      |
+| `/speech <text>`                               | 朗读这段文字                                        |
+| `/speech --read-aloud summary`                 | 选择 `off`、`summary`（摘要）或 `streaming`（流式） |
+| `/speech --transcribe <audio-file> [language]` | 把音频文件的转写文本插入编辑器                      |
+| `/speech --stop`、`/speech --replay`           | 停止播放，或重播上一条                              |
+| `/speech --status`、`/speech --help`           | 查看当前设置，或列出全部命令                        |
 
-- **按住说话或轻按切换**：像对讲机一样按住 PTT 键，说完松开；或轻按 **Alt+Z** 开始与停止。
-- **实时上屏或停止后填入**：用本地模型时，边说边把文字直接送入编辑器；也可以停止后一次性插入完整转写文本。
-- **免提发送与命令**：提示词结尾说 "send it" 或 "submit"（或你自己的触发短语）立即发送。单独说 "compact" 运行 `/compact`，也可以把短语映射到任意斜杠命令。
-- **重定向**：在听写选项里选择 Focused pane（聚焦窗格），把听写送入 Zellij 当前聚焦的窗格。不在 Zellij 中或出错时回退到 Pi。不报告聚焦窗格的 Zellij 版本无法可靠识别 Pi 自己的窗格；听写前请先聚焦到别的窗格。
-- **自定义词汇**：纠正反复出现的误听（`pie` → `Pi`），并为项目术语和工具名保留精确大小写。
-- **实时频谱可视化**：录音或朗读时，编辑器上方可显示一个跟随主题的音频可视化器（可选）。
+“按住说话”键默认未设置，需在面板中绑定（如 `Alt+Space`、`F1`–`F12`、`Alt+K`）。
 
-## SSH 语音与跨机器分工
+### 语音摘要
 
-- **Pi 在服务器，音频在笔记本**：用 `pi-speech-receiver ssh <server>` 连接（二进制在 [releases 页面](https://github.com/JangMan-J/pi-speech/releases)）。Pi 留在远端主机，笔记本负责麦克风和扬声器，听写、按住说话和朗读因此都能跨 SSH 工作，无需转发音频守护进程。
-- **卸载重模型**：在 `/speech` 里配对一台台式机或 GPU 主机，把本地模型放到另一台机器上跑，音频仍留在笔记本。
-- **管理转发过来的接收器**：打开 `/speech` → **Receivers** → **Remote receiver** → **Manage over SSH**。输入运行接收器那台机器的 SSH 主机，而不是转发地址。然后选择 **Install / update** 或 **Start / restart**。Pi 会在面板里请求 SSH 认证和确认。这管理的是 Linux 上 `pi-speech-receiver` 的 systemd 用户服务，不改动桥接地址、配对或音频路由。
+相关设置在面板的 **Read aloud options** 中。**Language** 指定摘要撰写和朗读所用的语言，`auto` 表示跟随回复。列表会随输入筛选，可按英文名称或语言标签匹配，也接受列表之外的标签。**TTS Hinting** 中的内容会随每次请求发给摘要模型。两项设置在摘要和流式模式下都生效，只影响朗读内容，不改变回复本身。
 
-## 回合中实时旁白与语音摘要
+```text
+/speech --read-aloud summary
+/speech --set summary-language pt-BR
+/speech --set summary-instructions When a harmless script mistake happens, just say "oops".
+```
 
-智能体花一分钟思考、调用工具时，不必盯着终端：让 Pi 边做边讲给你听：
+请选择支持该语言的语音模型和音色。xAI 和本地 Supertonic 模型还会收到语言提示。输入 `off` 可清除自定义要求。
 
-- **流式（回合中）**：用一个独立的 Pi 模型，在回合中实时总结并朗读当前模型的思考；摘要长度跟随模型思考速度调节，旁白追上进度时干净地交叉淡化。
-- **摘要（回合结束）**：回复结束后朗读一段简短的语音总结，跳过原始代码块、Markdown 表格和文件路径。默认在同一回合内完成，不额外调用模型，也不在会话里留下多余内容；也可以另选一个 Pi 模型。
+### 听写
 
-在 `/speech` 的 **Read aloud** 中填写 **TTS Hinting**，或运行 `/speech --set summary-instructions 无关紧要的脚本小错只说一声“哎呀”`，即可告诉摘要模型你希望它怎么说（`off` 清除）。两种模式都适用，只影响朗读内容，不影响回复本身。
+在 **Dictation options** 中可以选择实时上屏或停止后填入、设置自定义发送词、添加词汇以纠正反复出现的误听（`pie` → `Pi`），以及把口头短语映射到斜杠命令（说 `compact` 即运行 `/compact`）。**Focused pane** 把听写内容送入 Zellij 当前聚焦的窗格；不在 Zellij 中或出错时回退到 Pi。如果你的 Zellij 版本不报告聚焦窗格，就无法可靠识别 Pi 自己的窗格，请在听写前先聚焦到别的窗格。
 
-其中的 **Language**（或 `/speech --set summary-language de`，`auto` 清除）让摘要用指定语言撰写和朗读。请选择支持该语言的语音模型和语音。xAI 和本地 Supertonic 还会收到语言提示。
+### 通过 SSH 使用
 
-配合按住说话和 "send it"，你可以给 Pi 下达提示词后离开键盘，用耳朵跟进整个回合。
+从[发布页面](https://github.com/JangMan-J/pi-speech/releases)下载接收器，然后在笔记本上连接：
 
-## 免费本地模型
+```bash
+pi-speech-receiver ssh <server>
+```
+
+之后远端 Pi 的听写、按住说话和朗读都可直接使用，无需转发音频守护进程。也可以在 `/speech` 里配对一台台式机或 GPU 主机运行本地模型，音频仍留在笔记本。
+
+要管理经转发连接的接收器，打开 **Receivers** → **Remote receiver** → **Manage over SSH**，填写运行接收器那台机器的 SSH 主机，而不是转发地址。**Install / update** 和 **Start / restart** 管理的是该机器上的 Linux systemd 用户服务；桥接地址、配对和音频路由保持不变。
+
+## 本地模型
 
 语音合成与语音转写各自独立地在**本地**与云服务商之间切换。本地模型直接在 `/speech` 里下载，运行在首次使用时自动获取的原生接收器中，无需 Python 环境，也无需手动配置。
 
@@ -87,7 +119,13 @@ pi install npm:@jangmanj/pi-speech
 
 - **NVIDIA GPU 加速（Linux 与 Windows）**：直接在 `/speech` 里切换到 CUDA 12 或 CUDA 13 GPU 接收器，获得全精度转写（`fp32`/`fp16`）和重量级富表现力 TTS 模型。
 
-## 与 Jing 的 Zellij 侧边栏共享设置
+## 工作原理
+
+扩展运行在 Pi 内部。云端语音调用 OpenRouter、xAI、OpenAI、Groq、Together、Mistral、DeepInfra 或任何 OpenAI 兼容服务器。本地模型运行在 Rust 编写的原生接收器中，首次使用时从 GitHub 发布版下载，不需要 Python 环境。
+
+**摘要**模式默认让生成回复的模型在同一回合内写出摘要，不额外调用模型，也不在会话里留下多余内容；也可以另选一个 Pi 模型。**流式**模式使用单独的 Pi 模型，按当前模型的思考速度调节摘要长度，旁白追上进度时做交叉淡化。摘要会略过代码块、表格和文件路径。
+
+### 与 Jing 的 Zellij 侧边栏共享设置
 
 Jing 的语音设置窗格把 TTS/STT 的来源、模型和音色保存到 `$XDG_CONFIG_HOME/zellij/pi-speech.json`（默认 `~/.config/zellij/pi-speech.json`），并以 Pi Speech 的 `<agent dir>/pi-speech/settings.json` 作为回退。如果 Zellij 文件存在且比 Pi Speech 自己的设置文件更新，Pi Speech 会在加载时导入它，并在保存时把选择镜像回去。Pi Speech 从不创建 Zellij 文件。
 
@@ -105,16 +143,34 @@ Jing 的语音设置窗格把 TTS/STT 的来源、模型和音色保存到 `$XDG
 
 Jing 插件的 `speech_url` 和 `speech_token_file` 覆盖项分别对应 `PI_SPEECH_BRIDGE_URL` 和 `PI_SPEECH_BRIDGE_TOKEN_FILE`。如果 xAI 拉取不到音色列表，会回退到 `eve`、`ara`、`leo`、`rex` 和 `sal`。
 
-## 云服务商与智能体工具
+## 从源码构建
 
-本地模型不需要密钥。想用云端音色或模型时，可选 OpenRouter、xAI、OpenAI、Groq、Together、Mistral、DeepInfra，或任何 OpenAI 兼容服务器。
+扩展需要 Node 22.19 或更高版本。`pi -e .` 会把当前代码目录加载到 Pi 中。
 
-智能体还会获得 `speech_synthesize` 和 `speech_transcribe` 工具，你可以直接让 Pi 朗读文本或转写音频文件。
+```bash
+git clone https://github.com/JangMan-J/pi-speech.git
+cd pi-speech
+npm ci
+npm run check
+pi -e .
+```
 
-## 许可证
+构建接收器需要 Rust 工具链；Linux 上还需要 ALSA 开发库（`libasound2-dev`）。
 
-MIT；见 [LICENSE](LICENSE)。OpenRouter 集成、计价、选择器、播放和音频历史派生自 DT Mirizzi 的 [pi-openrouter-multimodal](https://github.com/dtmirizzi/pi-openrouter-multimodal)，同为 MIT 许可证。
+```bash
+cd receiver
+cargo test --release
+cargo build --release
+```
 
-<p align="center">
-  <img src="assets/icon.png" alt="pi-speech 圆球图标" width="56" />
-</p>
+---
+
+<div align="center">
+
+[发布版本](https://github.com/JangMan-J/pi-speech/releases) · [问题反馈](https://github.com/JangMan-J/pi-speech/issues) · [MIT 许可证](LICENSE)
+
+OpenRouter 集成、计价、选择器、播放和音频历史派生自 DT Mirizzi 的 [pi-openrouter-multimodal](https://github.com/dtmirizzi/pi-openrouter-multimodal)，同为 MIT 许可证。
+
+<img src="assets/icon.png" alt="pi-speech 圆球图标" width="56">
+
+</div>

@@ -2,7 +2,7 @@
  * Pure picker view-model projection, filtering, sorting, and typed column definitions for the /speech panel.
  */
 
-import type { VoiceLanguage } from "../voice-language/index";
+import { languageName, normalizeLanguageTag, type VoiceLanguage } from "../voice-language/index";
 import type { ActiveDownload } from "./downloads";
 import { featureLine, inlineTags, type ModelKind, vendorOf } from "./features";
 import type { HistoryMessage } from "./history";
@@ -61,7 +61,10 @@ export interface PickerView {
 }
 
 export type ListRow = "speechModel" | "transcription" | "voice";
-export type PickerRow = ListRow | "history" | "summarizer";
+export type PickerRow = ListRow | "history" | "summarizer" | "summaryLanguage" | "dictationLanguage";
+export const isLanguageRow = (row: PickerRow): row is "summaryLanguage" | "dictationLanguage" =>
+  row === "summaryLanguage" || row === "dictationLanguage";
+const languageLine = (tag: string) => (tag === "auto" ? "auto" : `${languageName(tag)} (${tag})`);
 
 export interface PickerInput {
   row: PickerRow;
@@ -98,6 +101,8 @@ const LABEL_OF: Record<PickerRow, string> = {
   voice: "Voice",
   history: "History",
   summarizer: "Summarized by",
+  summaryLanguage: "Language",
+  dictationLanguage: "Language",
 };
 
 const isWordChar = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
@@ -400,6 +405,16 @@ export function buildPickerItems(p: PickerInput, ctx: PickerContext): PickerItem
     return matchItems(all, p.query, (i) => i.label);
   }
 
+  if (isLanguageRow(p.row)) {
+    const current = (p.row === "summaryLanguage" ? s.readAloud.language : s.dictationLanguage) ?? "auto";
+    const item = (id: string): PickerItem => ({ id, label: languageLine(id), current: id === current });
+    const matched = matchItems((p.ids ?? []).map(item), p.query, (i) => i.label);
+    // A tag that is not listed can still be typed in full.
+    const typed = normalizeLanguageTag(p.query);
+    if (typed && !p.ids?.includes(typed) && languageName(typed) !== typed) matched.push(item(typed));
+    return matched;
+  }
+
   if (p.row === "summarizer") {
     const current = s.readAloud.summarizer ?? SAME_MODEL;
     const all = (p.ids ?? []).map(
@@ -469,8 +484,20 @@ export function buildPickerView(p: PickerInput, ctx: PickerContext): PickerView 
           ? ctx.emptyVoicesReason(ctx.settings.speechModel)
           : "None offered";
 
-  const noun = p.row === "voice" ? "voices" : p.row === "history" ? "messages" : "models";
-  const nounHeader = p.row === "voice" ? "Voice" : p.row === "history" ? "Message" : "Model";
+  const noun = isLanguageRow(p.row)
+    ? "languages"
+    : p.row === "voice"
+      ? "voices"
+      : p.row === "history"
+        ? "messages"
+        : "models";
+  const nounHeader = isLanguageRow(p.row)
+    ? "Language"
+    : p.row === "voice"
+      ? "Voice"
+      : p.row === "history"
+        ? "Message"
+        : "Model";
   const view: PickerView = {
     title: LABEL_OF[p.row],
     noun,

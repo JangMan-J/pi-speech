@@ -36,6 +36,23 @@ export function languageName(tag: string): string {
   return new Intl.DisplayNames(["en"], { type: "language" }).of(named) ?? tag;
 }
 
+// The regional tags of https://gist.github.com/typpo/b2b828a35e683b9bf8db91b5404f1bd1
+const REGIONAL_TAGS =
+  "ar-SA bn-BD bn-IN cs-CZ da-DK de-AT de-CH de-DE el-GR en-AU en-CA en-GB en-IE en-IN en-NZ en-US en-ZA es-AR es-CL es-CO es-ES es-MX es-US fi-FI fr-BE fr-CA fr-CH fr-FR he-IL hi-IN hu-HU id-ID it-CH it-IT ja-JP ko-KR nl-BE nl-NL no-NO pl-PL pt-BR pt-PT ro-RO ru-RU sk-SK sv-SE ta-IN ta-LK th-TH tr-TR zh-CN zh-HK zh-TW".split(
+    " ",
+  );
+
+/**
+ * The tags the Language pickers offer: each language on its own (not Chinese, which needs a script) with its
+ * regional ones under it, in the order of the languages' English names.
+ */
+export const LANGUAGE_TAGS: string[] = (() => {
+  const base = (tag: string) => tag.split("-")[0];
+  const all = new Set([...REGIONAL_TAGS.map(base).filter((l) => l !== "zh"), ...REGIONAL_TAGS]);
+  const key = (tag: string) => `${languageName(base(tag))} ${tag}`;
+  return [...all].sort((a, b) => key(a).localeCompare(key(b), "en"));
+})();
+
 function found(tag: string, evidence: string): VoiceLanguage | undefined {
   const p = parseTag(tag);
   return p ? { status: "evidence", ...p, evidence } : undefined;

@@ -9,7 +9,7 @@
  */
 
 import { hostname } from "node:os";
-import { languageName } from "../voice-language/index";
+import { LANGUAGE_TAGS, languageName } from "../voice-language/index";
 import {
   COMMANDS_EDITOR_HEADER,
   formatEditorPrefill,
@@ -38,6 +38,7 @@ import {
   buildPickerItems,
   buildPickerView,
   directionOf,
+  isLanguageRow,
   isModelRow,
   isPricedModel,
   kindOf,
@@ -344,7 +345,7 @@ type Mode =
   | { kind: "input"; purpose: "language"; voice: string; edit: LineEdit; back: Mode }
   | {
       kind: "input";
-      purpose: "transcribe" | "dictation" | "submitWord" | "instructions" | "summaryLanguage";
+      purpose: "transcribe" | "submitWord" | "instructions";
       edit: LineEdit;
       back: Mode;
     }
@@ -922,12 +923,12 @@ export class Panel {
         hints: () => (this.languageLock() ? [] : [{ key: "Enter", action: "set" }]),
         info: () => {
           const lock = this.languageLock();
-          return lock ? `${lock.info}.` : "BCP-47 tag (en, ja, pt-BR) or auto to detect spoken language.";
+          return lock ? `${lock.info}.` : "The language you speak. auto: detected.";
         },
         activate: () => {
           const lock = this.languageLock();
           if (lock) this.setStatus("info", lock.info);
-          else this.ask("dictation");
+          else this.openPicker("dictationLanguage");
         },
         step: () => {
           const lock = this.languageLock();
@@ -1255,14 +1256,7 @@ export class Panel {
         }),
         hints: () => [{ key: "Enter", action: "edit" }],
         info: () => "The language summaries are written and spoken in. auto: the reply's.",
-        activate: () => {
-          this.mode = {
-            kind: "input",
-            purpose: "summaryLanguage",
-            edit: new LineEdit(s().readAloud.language ?? ""),
-            back: this.home(),
-          };
-        },
+        activate: () => this.openPicker("summaryLanguage"),
       },
       summaryInstructions: {
         label: "TTS Hinting",
@@ -1381,14 +1375,8 @@ export class Panel {
         case "transcribe":
           view.input = input("Audio file", "wav, mp3, flac, m4a, ogg, webm or aac · the text goes into the editor");
           break;
-        case "dictation":
-          view.input = input("Spoken language", LANGUAGE_HINT, "language");
-          break;
         case "submitWord":
           view.input = input("Submit word", SUBMIT_WORD_HINT, "dictationSubmitWord");
-          break;
-        case "summaryLanguage":
-          view.input = input("Language", LANGUAGE_HINT, "summaryLanguage");
           break;
         case "instructions":
           view.input = input("TTS Hinting", INSTRUCTIONS_HINT, "summaryInstructions");
@@ -1425,6 +1413,7 @@ export class Panel {
   }
 
   private tab(mode: Mode = this.mode): TabId {
+    if (mode.kind === "picker" && isLanguageRow(mode.picker.row)) return this.tab(mode.back);
     if (mode.kind === "menu") {
       return mode.menu === "dictation" ? "main" : mode.menu === "receiverSsh" ? "bridge" : mode.menu;
     }
@@ -1444,10 +1433,8 @@ export class Panel {
           "pairCode",
           "secret",
           "confirm",
-          "dictation",
           "submitWord",
           "instructions",
-          "summaryLanguage",
         ].includes(mode.purpose)
       ) {
         return this.tab(mode.back);
@@ -2340,7 +2327,7 @@ export class Panel {
     );
   }
 
-  private ask(purpose: "transcribe" | "dictation"): void {
+  private ask(purpose: "transcribe"): void {
     this.mode = { kind: "input", purpose, edit: new LineEdit(), back: this.home() };
   }
 
@@ -2405,6 +2392,16 @@ export class Panel {
       return;
     }
     this.mode = m.back;
+    if (isLanguageRow(row)) {
+      const name = row === "summaryLanguage" ? "summary-language" : "stt-language";
+      this.track(
+        this.speech.set(name, item.id).then(
+          (summary) => this.setStatus("success", `✓ ${summary}`),
+          (err) => this.setStatus("error", `✗ ${errorMessage(err)}`),
+        ),
+      );
+      return;
+    }
     if (row === "summarizer") {
       this.engine.setReadAloudOptions({ summarizer: item.id === SAME_MODEL ? undefined : item.id });
       this.clearStatus();
@@ -2436,6 +2433,14 @@ export class Panel {
     if (row === "history") {
       p.messages = this.speech.messages();
       p.ids = p.messages.map((m) => m.file);
+      return;
+    }
+    if (isLanguageRow(row)) {
+      const { readAloud, dictationLanguage } = this.speech.settings;
+      const current = (row === "summaryLanguage" ? readAloud.language : dictationLanguage) ?? "auto";
+      // A current tag that is not listed is offered too, and the list opens on the current one, so Enter keeps it.
+      p.ids = [...new Set(["auto", current, ...LANGUAGE_TAGS])];
+      p.selected = Math.max(0, p.ids.indexOf(current));
       return;
     }
     if (row === "summarizer") {
@@ -2756,10 +2761,9 @@ export class Panel {
       );
       return;
     }
-    if (m.purpose === "instructions" || m.purpose === "summaryLanguage") {
-      const name = m.purpose === "instructions" ? "summary-instructions" : "summary-language";
+    if (m.purpose === "instructions") {
       this.track(
-        this.speech.set(name, m.edit.value.trim()).then(
+        this.speech.set("summary-instructions", m.edit.value.trim()).then(
           (summary) => {
             if (this.mode === m) this.mode = m.back;
             this.setStatus("success", `✓ ${summary}`);
@@ -2786,18 +2790,6 @@ export class Panel {
     }
     if (m.purpose === "transcribe") {
       this.transcribe(text, m);
-      return;
-    }
-    if (m.purpose === "dictation") {
-      this.track(
-        this.speech.set("stt-language", text).then(
-          (summary) => {
-            if (this.mode === m) this.mode = m.back;
-            this.setStatus("success", `✓ ${summary}`);
-          },
-          (err) => this.setStatus("error", `✗ ${errorMessage(err)}`),
-        ),
-      );
       return;
     }
     if (m.purpose !== "language") return;
